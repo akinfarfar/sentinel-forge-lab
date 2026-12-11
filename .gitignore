@@ -1,0 +1,129 @@
+# ---------------------------------------------------------------
+# Sentinel Forge .gitignore
+# Rule of thumb: secrets, raw data and binaries never enter Git.
+# Check a path with:  git check-ignore -v <path>
+# ---------------------------------------------------------------
+
+# --- Secrets and credentials ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*_rsa
+*_ed25519
+sentinel-forge-oci*
+*-oci
+*-oci.pub
+known_hosts
+.oci/
+oci_api_key*
+*.tfvars
+!*.tfvars.example
+*.tfstate
+*.tfstate.*
+secrets/
+*secret*.yml
+*secret*.yaml
+*secrets*.json
+credentials*
+vault-password*
+.vault_pass*
+*.kdbx
+
+# --- Virtual machines, images, snapshots ---
+*.vmdk
+*.vmx
+*.vmxf
+*.vmsd
+*.vmsn
+*.vmss
+*.vmem
+*.nvram
+*.vmtm
+*.vmx.lck/
+*.lck/
+vmware*.log
+*.vhd
+*.vhdx
+*.ova
+*.ovf
+*.qcow2
+*.img
+*.iso
+
+# --- Raw telemetry and captures ---
+*.pcap
+*.pcapng
+*.cap
+*.evtx
+*.log
+*.log.*
+logs/
+raw/
+archive/
+spool/
+
+# --- Databases and dumps ---
+*.sql
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+*.bak
+
+# --- AI models and large datasets ---
+*.gguf
+*.safetensors
+*.bin
+*.onnx
+*.pt
+models/
+datasets/raw/
+
+# --- Local, machine-specific overrides ---
+*.local.*
+local/
+inventory/*.local.yml
+*.retry
+
+# --- Archives (deliver via releases, not Git) ---
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# --- Node ---
+node_modules/
+
+# --- Editors and OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Splunk app config copies under infrastructure/ (no secrets; keys stay ignored by *.pem/*.key)
+!infrastructure/*/splunk/**/local/
+!infrastructure/*/splunkforwarder/**/local/

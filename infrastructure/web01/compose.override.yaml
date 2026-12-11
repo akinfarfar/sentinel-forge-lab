@@ -1,0 +1,11 @@
+# /opt/sf-web/compose.override.yaml on WEB01 (merged automatically by docker compose)
+# Both WAFs in blocking mode; waf-juice loads the tuning file before CRS.
+services:
+  waf-dvwa:
+    environment:
+      MODSEC_RULE_ENGINE: "On"
+  waf-juice:
+    environment:
+      MODSEC_RULE_ENGINE: "On"
+    volumes:
+      - /opt/sf-web/waf-juice/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro

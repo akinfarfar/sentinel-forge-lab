@@ -1,0 +1,6 @@
+```SF-NET-001 Port scan from lab segment | index network, OPNsense filterlog | ATT&CK T1046 | schedule */5, range -6m@m to -1m@m, for each result, throttle src_ip 30m, severity High```
+index=network sourcetype=opnsense:filterlog action=block src_ip=192.168.50.*
+| stats dc(dest_port) AS port_count count min(_time) AS first max(_time) AS last values(interface) AS interface by src_ip dest_ip
+| where port_count>=20
+| eval duration_s=last-first
+| convert ctime(first) ctime(last)

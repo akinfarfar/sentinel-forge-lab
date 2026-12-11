@@ -1,0 +1,4 @@
+basicConstraints = CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:siem01,DNS:siem01.sf.home.arpa,IP:192.168.70.10

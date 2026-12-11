@@ -1,0 +1,8 @@
+```SF-WEB-002 XSS attempts per source | index web, ModSecurity audit JSON | ATT&CK T1190 | schedule */5, range -6m@m to -1m@m, for each result, throttle src_ip 30m, severity High```
+index=web sourcetype=modsec:audit:json
+| spath path=transaction.client_ip output=src_ip
+| spath path=transaction.response.http_code output=status
+| spath path=transaction.messages{}.details.ruleId output=rule_id
+| search rule_id=941*
+| stats count AS xss_hits dc(rule_id) AS rules values(status) AS status by src_ip
+| where xss_hits>=5
