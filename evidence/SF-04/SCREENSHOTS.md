@@ -117,3 +117,13 @@ Masks are black boxes; nothing else was edited. The **Item** column points to th
 | 12-11 10:13 | 45 | [browser-cert-details](screenshots/1211-1013-45-browser-cert-details.png) |
 | 12-11 11:21 | 49 | [bitlocker-usb](screenshots/1211-1121-49-bitlocker-usb.png) |
 | 12-11 12:21 | 49 | [usb-drive](screenshots/1211-1221-49-usb-drive.png) |
+| 12-20 17:28 | 54 | [dmz-blocked-6h](screenshots/1220-1728-54-dmz-blocked-6h.png) |
+| 12-20 17:45 | 54 | [canonical-hourly](screenshots/1220-1745-54-canonical-hourly.png) |
+| 12-20 17:46 | 54 | [canonical-hourly-2](screenshots/1220-1746-54-canonical-hourly-2.png) |
+| 12-20 18:31 | 56 | [quiet-after-purge](screenshots/1220-1831-56-quiet-after-purge.png) |
+| 12-20 18:31 | 57 | [filterlog-control](screenshots/1220-1831-57-filterlog-control.png) |
+| 12-20 18:31 | 57 | [dmz-baseline-7d](screenshots/1220-1831-57-dmz-baseline-7d.png) |
+| 12-20 18:33 | 58 | [sf-net-002-precheck](screenshots/1220-1833-58-sf-net-002-precheck.png) |
+| 12-20 18:34 | 58 | [sf-net-002-save](screenshots/1220-1834-58-sf-net-002-save.png) |
+| 12-20 18:34 | 58 | [sf-net-002-rest](screenshots/1220-1834-58-sf-net-002-rest.png) |
+| 12-20 18:47 | 59 | [sf-net-002-fired](screenshots/1220-1847-59-sf-net-002-fired.png) |

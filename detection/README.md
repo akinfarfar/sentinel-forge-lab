@@ -8,6 +8,7 @@ title (app *Search & Reporting*, owner admin, private).
 |---|---|---|---|---|---|
 | [SF-WEB-001](splunk/SF-WEB-001-sqli-per-source.spl) | SQLi attempts per source | `index=web` ModSecurity audit | T1190 | ≥ 5 events with a CRS 942xxx rule per `src_ip` in 5 min | Fired 2026-12-08 14:45 UTC (KALI01 → DVWA, 403) |
 | [SF-NET-001](splunk/SF-NET-001-port-scan-from-lab.spl) | Port scan from lab segment | `index=network` OPNsense filterlog | T1046 | ≥ 20 distinct blocked destination ports per `src_ip`/`dest_ip` in 5 min | Fired 2026-12-08 16:25 UTC (nmap 1–1000 → WEB01) |
+| [SF-NET-002](splunk/SF-NET-002-blocked-egress-from-dmz.spl) | Blocked egress from DMZ | `index=network` OPNsense filterlog | T1071, T1105 | any blocked connection from `192.168.60.*`, split into `internet` / `private` destinations, by index time | Fired 2026-12-20 18:40:01 UTC, `triggered_alerts=2` (WEB01 → 1.1.1.1:443 and → 192.168.80.10:445 at 18:36:38, both dropped by GW01); 7-day baseline after removing WEB01 call-home services: 0 |
 | [SF-WEB-002](splunk/SF-WEB-002-xss-per-source.spl) | XSS attempts per source | `index=web` ModSecurity audit | T1190 | ≥ 5 events with a CRS 941xxx rule per `src_ip` in 5 min | Fired 2026-12-08 17:20 UTC (KALI01 → Juice Shop, 403) |
 | [SF-WAZUH-001](splunk/SF-WAZUH-001-wazuh-index-silent.spl) | Wazuh index silent | `index=wazuh` (`tstats`) | T1562.001 (sensor loss) | 0 events in `index=wazuh` in 60 min, only once splunkd has been up ≥ 20 min (boot guard 2026-12-16) | Test clone on a non-existent source fired 2026-12-14 13:02 UTC; guard: real index 108 events → 0 rows, non-existent index → 1 row (2026-12-16 18:39) |
 | [SF-WIN-001](splunk/SF-WIN-001-local-admin-member-added.spl) | Local Administrators member added | `index=wineventlog` Security 4732 | T1098 | 4732 whose group SID is `S-1-5-32-544` (name-independent) | Fired 2026-12-16 12:35:01 UTC (test user `sf-test-4732` added and removed by `sfadmin`); late-event test: fired 19:15:00 for an add at 19:01:53 sent after a 9-min UF stop |
@@ -37,6 +38,7 @@ before *Save*; check with `| rest /servicesNS/-/-/saved/searches | table title d
 | SF-WIN-003 | `*/5 * * * *` | `-24h` → `+1d` | `-6m@m` → `-1m@m` | for each result | `host,cmd` 30 min |
 | SF-WIN-004 | `*/5 * * * *` | `-24h` → `+1d` | **`-11m@m` → `-1m@m`** (overlapping: a burst across a 5-min boundary is seen whole) | for each result | `host,ParentProcessGuid` 60 min (stops the overlap from alerting twice) |
 | SF-WIN-005 (data quality) | `*/5 * * * *` | `-24h` → **`+7d`** | `-6m@m` → `-1m@m` | for each result | `host` 2 h, severity Medium |
+| SF-NET-002 | `*/5 * * * *` | `-24h` → `+1d` | `-6m@m` → `-1m@m` | for each result | `src_ip,dest_scope` 60 min |
 
 How the Windows rules were tuned (2026-12-16, WS01): field names checked on real events first (classic format,
 no Windows add-on); thresholds from WS01's own data — largest gap while running 6 min (→ SF-WIN-002 at 15 min),
@@ -78,6 +80,11 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
   `ipconfig` via `vmtoolsd.exe → cmd.exe /c resume-vm-default.bat` (SYSTEM) on every VM resume — one tool, below the
   threshold. Sysmon `OriginalFileName` differs from the file name for some tools (`systeminfo.exe` = `sysinfo.exe`,
   `nltest.exe` = `nltestrk.exe`, seen on WS01 for `systeminfo`), so the rule maps them.
+- SF-NET-002 sees only connections GW01 blocks **and logs**. WEB01's allowed paths (SIEM01 9997, WAZUH01
+  1514/1515, GW01 NTP) are not alerted on, so traffic hidden inside them is out of scope. Its baseline is zero only
+  because WEB01's call-home services were removed on 2026-12-20 (case SF-IR-001, F6): a new package that phones home
+  will fire it, which is intended. Every Wazuh syscollector run (hourly) used to wake `snapd`, which then tried
+  `api.snapcraft.io` even with refreshes held; removing `snapd` was the fix, not an exception in the rule.
 - Source IPs are lab addresses; in Phase B (public edge) the same logic needs allow-lists and higher thresholds.
 
 ## Drift between Git and the live alerts (2026-12-08)
@@ -85,6 +92,7 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
 - Live SF-NET-001 uses Turkish field names from the build session (`port_sayisi`, `ilk`, `son`, `sure_sn`); Git uses
   English names. Logic is identical. PENDING: paste the Git version into the live alert.
 - Live SF-WEB-002 is titled only `SF-WEB-002`. PENDING: rename to `SF-WEB-002 XSS attempts per source`.
+- Live SF-NET-002 = Git (created and checked with the `rest` search on 2026-12-20 18:34).
 - Live SF-WIN-001 … SF-WIN-005 and SF-WAZUH-001 = Git (SF-WIN-001/003/004 `+1d` and SF-WIN-005 checked 2026-12-20 ~15:00 with the `rest` search above; first checked 2026-12-16 19:15).
   SF-WAZUH-001's inline `earliest=-60m` is gone (replaced by the boot-guard version).
 

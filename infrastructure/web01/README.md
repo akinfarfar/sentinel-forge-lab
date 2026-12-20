@@ -11,3 +11,11 @@ Files that live in `/opt/sf-web/` on WEB01. Built in [SF-04 runbook](../../docs/
 
 Not in Git: `.env` (database root password, mode 600); `~/sf-pki/web01-uf.key` and `/opt/splunkforwarder/etc/auth/sf/web01-uf.pem` (private key). PENDING: add a sanitized `compose.yaml`
 (copy from WEB01; the DVWA database password must be replaced by a placeholder) so the whole stack is reproducible.
+
+## Host changes that are not files in this folder
+
+DMZ egress is closed, so anything on WEB01 that phones home only produces blocked traffic (case SF-IR-001, F6).
+On 2026-12-20: `motd-news.timer` and `fwupd-refresh.timer` disabled, `pro config set apt_news=false`, and `snapd`
+purged (no snaps were installed; the Wazuh syscollector scan woke it every hour and it then tried the snap store).
+The metapackage `ubuntu-server-minimal` was removed with it. Rollback: VMware snapshot `WEB01-pre-snapd-purge`
+(`apt install snapd` needs internet, which the DMZ does not have).

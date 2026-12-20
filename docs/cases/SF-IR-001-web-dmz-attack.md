@@ -109,6 +109,17 @@ On 12-20 at 13:27 I disabled `motd-news.timer` and `fwupd-refresh.timer`, held s
 `apt_news=false` (rollback: `systemctl enable --now ...`, `snap refresh --unhold`, `pro config set apt_news=true`).
 `update-notifier-motd.timer` is still there and gets checked after its next run.
 
+The 7-hour check after that change was not clean. Blocks to 185.125.190.105 to .110 on 443 came back every hour at
+about :20. The journal for 17:20 to 17:30 showed `snapd` starting at 17:24:18 and logging
+`Get "https://api.snapcraft.io/api/v1/snaps/sections": ... Client.Timeout exceeded`, so holding refreshes does not
+stop the store catalog fetch. `snapd` is socket-activated and no timer starts it. Its start times matched the Wazuh
+agent's hourly syscollector run every time, within 1 to 5 seconds (13:22:56 and 13:22:57, 14:23:10 and 14:23:15,
+up to 17:24:17 and 17:24:18): the package inventory asks `snapd` for installed snaps and wakes it. WEB01 has no snaps
+(`snap list`: none) and Docker comes from the `docker.io` package, so I took a snapshot at 17:48 and purged `snapd` at 17:56
+(the `ubuntu-server-minimal` metapackage went with it; it holds no files). `dpkg --audit` was clean afterwards. The
+18:24 syscollector run finished without errors and the next 30 minutes had no blocked traffic from WEB01, with
+filterlog still arriving (49 events in the last 10 minutes as a positive control).
+
 ### F7. The XSS rule's first run executed the wrong search
 
 The `_audit` record for SF-WEB-002 at 17:15:00 shows a leftover check query, not the rule:
@@ -167,6 +178,13 @@ Three of six waves alerted. From the first web attack (13:37:53) to the first al
 | R8 | Keep rules on rate and CRS matches, use User-Agent for enrichment | User-Agent is trivial to change (F4) | Low |
 | R9 | Keep deliberately vulnerable apps in the isolated DMZ only | the session check, not the WAF, stopped sqlmap (F1) | Low |
 
+## Follow-up (2026-12-20)
+
+R5 is done (F6). R3 is live as SF-NET-002: any blocked connection from the DMZ, split into internet and private
+destinations, selected by index time like the Windows rules. The 7-day baseline after R5 was zero. A test from WEB01
+at 18:36:38 (TCP to 1.1.1.1:443 and to 192.168.80.10:445, both dropped by GW01) fired the alert at 18:40:01 with two
+results, 3 min 23 s after the first packet.
+
 ## Questions I closed
 
 The blocked internet traffic from 12:25 to 13:15 was NTP to 17 pool addresses and a package mirror on TCP 80, both the
@@ -176,7 +194,8 @@ all blocked.
 SF-WEB-001 and SF-NET-001 did not exist yet during the first waves (first runs 14:45 and 16:25). SF-WEB-002 ran the
 wrong SPL at 17:15 (F7).
 
-WEB01's recurring 443 traffic is Ubuntu services (F6), disabled and verified on 12-20.
+WEB01's recurring 443 traffic is Ubuntu services (F6), disabled on 12-20; the last source, `snapd` woken by the Wazuh
+inventory scan, was removed the same evening.
 
 ## Evidence
 

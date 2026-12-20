@@ -43,13 +43,14 @@ host firewall that admits each port only from its sender. Configs are in [infras
 
 ## Detections
 
-Nine Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
+Ten Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
 are in [detection/README.md](detection/README.md).
 
 | ID | Detects | Data |
 |---|---|---|
 | [SF-WEB-001](detection/splunk/SF-WEB-001-sqli-per-source.spl) / [002](detection/splunk/SF-WEB-002-xss-per-source.spl) | SQLi / XSS attempts per source | ModSecurity audit log |
 | [SF-NET-001](detection/splunk/SF-NET-001-port-scan-from-lab.spl) | Port scan from the attack segment | OPNsense filterlog |
+| [SF-NET-002](detection/splunk/SF-NET-002-blocked-egress-from-dmz.spl) | Any blocked connection from the DMZ, to the internet or to internal networks | OPNsense filterlog |
 | [SF-WAZUH-001](detection/splunk/SF-WAZUH-001-wazuh-index-silent.spl) | Wazuh index silent | `tstats` on `index=wazuh` |
 | [SF-WIN-001](detection/splunk/SF-WIN-001-local-admin-member-added.spl) | Member added to local Administrators (by SID, not name) | Security 4732 |
 | [SF-WIN-002](detection/splunk/SF-WIN-002-windows-sensor-silent.spl) | Windows host stopped sending | `tstats` per host |
@@ -68,7 +69,8 @@ not, and what I changed afterwards. Both embed the Splunk screenshots they rely 
 - [SF-IR-001](docs/cases/SF-IR-001-web-dmz-attack.md): a web attack simulation against the DMZ. The WAF sat in
   DetectionOnly for the first 75 minutes, the biggest wave (sqlmap) raised no alert at all, and the alerts that did
   fire had no action configured. WEB01's daily blocked egress turned out to be Ubuntu call-home services, which I
-  traced with `tcpdump` and `ss` instead of guessing.
+  traced with `tcpdump` and `ss` instead of guessing. The last one was `snapd`, woken every hour by the Wazuh
+  package inventory; once it was gone the baseline was zero and SF-NET-002 could go live.
 - [SF-IR-002](docs/cases/SF-IR-002-ws01-detection-validation.md): a detection validation on WS01. Events stamped
   hours in the future pointed to a blind spot in the index-time rules: with `latest=now` a future-stamped event is
   never searched. I proved it with a controlled +2 h clock change, moved the range to `+1d`, added SF-WIN-005, and
@@ -116,7 +118,7 @@ STATUS.md          verified / decided / planned / pending
 
 ## Next
 
-Alerting on blocked egress from the DMZ, then Active Directory (DC01) with WS01 joined to the domain.
+Active Directory (DC01) with WS01 joined to the domain, and notification actions for every alert.
 
 ## License
 

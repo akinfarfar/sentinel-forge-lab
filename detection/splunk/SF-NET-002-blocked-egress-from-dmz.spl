@@ -1,0 +1,6 @@
+```SF-NET-002 Blocked egress from DMZ | index network, OPNsense filterlog | ATT&CK T1071, T1105 (egress from a DMZ host) | schedule */5, range -24h to +1d, index-time window -6m@m to -1m@m, for each result, throttle src_ip,dest_scope 60m, severity High```
+index=network sourcetype=opnsense:filterlog action=block src_ip=192.168.60.* _index_earliest=-6m@m _index_latest=-1m@m
+| eval dest_scope=if(cidrmatch("10.0.0.0/8",dest_ip) OR cidrmatch("172.16.0.0/12",dest_ip) OR cidrmatch("192.168.0.0/16",dest_ip),"private","internet")
+| stats count min(_time) AS first max(_time) AS last dc(dest_ip) AS dests values(dest_ip) AS dest_ips values(dest_port) AS ports by src_ip dest_scope
+| eval dest_ips=mvjoin(mvindex(dest_ips,0,9),", ")
+| convert ctime(first) ctime(last)

@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-20 15:40 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
+_Last updated: 2026-12-20 18:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
 
 ## Phase overview
 
@@ -100,6 +100,7 @@ _Last updated: 2026-12-20 15:40 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | 2026-12-16 | Detection hardening: boot guard on SF-WAZUH-001 (10:30 trigger was a SIEM01-start artifact); SF-WIN-001/003/004 select by index time (`-24h` range + `_index_*` window) — old logic proven to miss a late 4732 (lag 680 s), new logic fired 19:15:00 on the same test; `user` column without `NOT_TRANSLATED`; live = Git checked via `rest` | [detection/](detection/README.md); evidence SF-03/WS01 X38–X41 |
 | 2026-12-20 | Clock-ahead blind spot: WS01 +2 h test proved SF-WIN-001 missed a future-stamped 4732 with `latest=now`; SF-WIN-001/003/004 now `-24h` → `+1d`; new SF-WIN-005 (event timestamps > 5 min ahead of index time, 4 indexes, 7-day baseline clean); repeat test fired both SF-WIN-001 15:10:00 and SF-WIN-005 15:10:01; live = Git via `rest` | [detection/](detection/README.md); evidence SF-03/WS01 X42–X45; [case SF-IR-002](docs/cases/SF-IR-002-ws01-detection-validation.md) |
 | 2026-12-20 | Two investigation reports (lab): SF-IR-001 web/DMZ attack simulation 2026-12-08 (detection gaps, detection-only WAF, no alert notifications, WEB01 egress traced to Ubuntu call-home services by live capture) and SF-IR-002 WS01 detection validation | [docs/cases/](docs/cases/README.md) |
+| 2026-12-20 | WEB01 call-home traffic removed (motd-news, fwupd, apt-news, then `snapd`, which the hourly Wazuh syscollector scan kept waking); new SF-NET-002 blocked egress from DMZ (index time, internet/private split, 7-day baseline 0), test 18:36:38 → fired 18:40:01 with 2 results; live = Git via `rest` | [detection/](detection/README.md); evidence SF-04 items 54–59; [case SF-IR-001](docs/cases/SF-IR-001-web-dmz-attack.md) |
 
 ## DECIDED (ADRs)
 

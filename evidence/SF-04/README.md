@@ -73,7 +73,15 @@ commit only sanitized copies or text excerpts.
 | 51 | `51-ca-restore-drill.txt` | `~/ca-restore` 700; first lab attempt `bad decrypt` (typo); `LAB-KEY-OK`, `WEB-KEY-OK`; shred → `TEMIZ` | H10 | 12-11 12:27–12:30 | VERIFIED |
 | 52 | `52-ca-keys-removed.txt` | `ls -la ~/sf-pki` (+`web`) without CA keys, `find` → `KEY-YOK`; rsyslog/Splunkd active, 9997 + 6514 ESTAB, web 303; SIEM01 `.vmsn` dated 2026-12-06 | H10 | 12-11 12:33–12:34 | VERIFIED |
 | 53 | `53-service-key-copies-removed.txt` | Public-key hash copy = deployed: `MATCH` ×3 (`527f03b7…`, `d34bf05a…`, `518ac55d…`); shred → `KOPYA-KEY-YOK`; rsyslog + Splunkd active | H10 | 12-11 12:39 | VERIFIED |
+| 54 | `54-*.png` (3) | After the 13:27 call-home change: AWS, Fastly and apt :80 gone; 185.125.190.105–110:443 still blocked, every hour at ~:20 | N1 | 12-20 17:28–17:46 | VERIFIED |
+| 55 | `55-web01-snapd-trigger.txt` | `journalctl` 17:20–17:30: `snapd` start 17:24:18, `api.snapcraft.io/.../sections` timeout; `snapd` starts vs syscollector starts (13:22–17:24) match within 1–5 s; `snap list` empty; docker = `docker.io` | N1 | 12-20 17:47 | VERIFIED |
+| 56 | `56-web01-snapd-purge.txt`, `56-quiet-after-purge.png` | Snapshot `WEB01-pre-snapd-purge`; `apt-get purge snapd` (also removed metapackage `ubuntu-server-minimal`); `dpkg --audit` clean, no snap units, binary or state; 18:24 syscollector OK; 0 blocks from WEB01 18:00–18:30 | N2 | 12-20 17:56–18:31 | VERIFIED |
+| 57 | `57-filterlog-control.png`, `57-dmz-baseline-7d.png` | Positive control 49 filterlog events in 10 min; 7-day DMZ blocks: only WEB01 → internet 443/80 (12-15: 235, 12-20: 891), no private destinations | N3 | 12-20 18:31 | VERIFIED |
+| 58 | `58-sf-net-002-*.png` | SF-NET-002 precheck (1 row, last 17:47:40), Save As Alert dialog, `rest`: `*/5`, `-24h`/`+1d`, 60m, `src_ip,dest_scope`, severity 4 | N4 | 12-20 18:33–18:34 | VERIFIED |
+| 59 | `59-sf-net-002-fired.png` | Test 18:36:38 (1.1.1.1:443 and 192.168.80.10:445, both `exit=124`); `_audit` alert_fired 18:40:01.758, `triggered_alerts=2` | N5 | 12-20 18:40–18:47 | VERIFIED |
 Step column `H1`–`H10` = steps of the [SIEM01 transport hardening runbook](../../docs/runbooks/SF-04-siem01-transport-hardening.md).
+Step column `N1`–`N5` = SF-NET-002 build on 2026-12-20 (N1 quiet check and cause, N2 fix, N3 baseline, N4 alert, N5 test), written up in
+[case SF-IR-001](../../docs/cases/SF-IR-001-web-dmz-attack.md) F6 and Follow-up.
 Masking for items 27–53: keep certificate fingerprints, serials and lab IPs; **never** include private keys, the
 CA passphrase, or full MACs from `ufw.log`.
 
