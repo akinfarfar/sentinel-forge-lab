@@ -1,0 +1,5 @@
+```SF-WIN-001 Local Administrators member added | index wineventlog, Security 4732 (classic format) | ATT&CK T1098 | schedule */5, range -24h to +1d + index-time window -6m@m to -1m@m (late events still seen once), for each result, throttle host,member_sid 30m, severity High | Security_ID order in 4732: actor, member, group; member Account_Name is "-"```
+index=wineventlog source="WinEventLog:Security" EventCode=4732 Security_ID="S-1-5-32-544" _index_earliest=-6m@m _index_latest=-1m@m
+| eval actor=mvindex(Account_Name,0), actor_sid=mvindex(Security_ID,0), member_sid=mvindex(Security_ID,1), group_sid=mvindex(Security_ID,2)
+| where group_sid="S-1-5-32-544"
+| table _time host actor actor_sid member_sid group_sid Group_Name

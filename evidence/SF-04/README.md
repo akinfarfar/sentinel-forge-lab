@@ -76,3 +76,7 @@ commit only sanitized copies or text excerpts.
 Step column `H1`–`H10` = steps of the [SIEM01 transport hardening runbook](../../docs/runbooks/SF-04-siem01-transport-hardening.md).
 Masking for items 27–53: keep certificate fingerprints, serials and lab IPs; **never** include private keys, the
 CA passphrase, or full MACs from `ufw.log`.
+
+## Screenshots
+
+Sanitized screenshots in time order: [SCREENSHOTS.md](SCREENSHOTS.md).

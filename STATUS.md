@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-defense lab — Phase A (internal DMZ) done, SIEM01 log transport hardened; Phase B (public decoy) not started**._
+_Last updated: 2026-12-20 15:40 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
 
 ## Phase overview
 
@@ -9,7 +9,7 @@ _Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-def
 | SF-00 Foundation | **DONE** (2026-12-04) |
 | SF-01 Cloud edge (OCI) | **DONE** (2026-12-06) — network, instance, OS baseline, €0 cost check VERIFIED; follow-ups below |
 | SF-02 VMware lab network | **Core done** — networks, GW01 OPNsense, segment firewall policy live-tested (2026-12-06); follow-ups below (spoof test, reboot persistence, GW01 hardening) |
-| SF-03 SIEM | **In progress** — Splunk 10.6.2.5 VERIFIED (2026-12-06); indexes, TCP 9997 receiving, GW01 syslog → index `network` VERIFIED (2026-12-07); host firewall + mutual TLS on 9997 and syslog 6514 VERIFIED (2026-12-09, ADR-0011); WAZUH01 next |
+| SF-03 SIEM | **In progress** — Splunk 10.6.2.5 VERIFIED (2026-12-06); indexes, TCP 9997 receiving, GW01 syslog → index `network` VERIFIED (2026-12-07); host firewall + mutual TLS on 9997 and syslog 6514 VERIFIED (2026-12-09, ADR-0011); WAZUH01 manager → Splunk with agents SIEM01, WEB01, GW01 VERIFIED (2026-12-13, ADR-0012); sf-edge01 via WireGuard VERIFIED (2026-12-14, ADR-0014); silence alert SF-WAZUH-001 + edge CIS 76 % (2026-12-14, ADR-0015); WS01 Windows UF + Sysmon → `wineventlog` VERIFIED (2026-12-15, ADR-0016); Windows detections SF-WIN-001 … 004 live and positive-tested (2026-12-16); clock-ahead blind spot closed + SF-WIN-005 (2026-12-20) |
 | SF-04 Web attack-and-defense lab | **Phase A done** (2026-12-08) — DMZ + ATTACK segments, WEB01 WAF stack, KALI01, two purple-team cycles, three detections; Phase B (public decoy) needs domain details + approval |
 | SF-05 … SF-11 | Not started |
 
@@ -74,6 +74,32 @@ _Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-def
 | 2026-12-11 | Splunk 10 PostgreSQL sidecar on 0.0.0.0:5432: listen address hard-coded; disabling it breaks the KV store (test + rollback); **accepted** with ufw + `pg_hba` reject-all-remote | [SIEM01 transport hardening](docs/runbooks/SF-04-siem01-transport-hardening.md), step 9 |
 | 2026-12-11 | Both CA private keys offline on a BitLocker USB drive (hashes matched, restore drill passed), originals on SIEM01 shredded; services unaffected; duplicate service-key copies in `~/sf-pki` shredded after public-key match with the deployed keys | [SIEM01 transport hardening](docs/runbooks/SF-04-siem01-transport-hardening.md), step 10; ADR-0011 |
 | 2026-12-09 | **Finding:** rsyslog 8.2312 `ossl` driver accepted a lab-CA certificate with the wrong CN (`permittedPeer` not enforced); switched to `gtls` → rejected; `rsyslog-openssl` removed | same runbook, step 6; ADR-0011 |
+| 2026-12-12 | WAZUH01 VM (HDD, 2 vCPU, 4 GB, 50 GB, UEFI, vmxnet3 VMnet2), Ubuntu 24.04.5 at 192.168.70.20; SSH key only, host key verified on console; snapshots `WAZUH01-base-install`, `WAZUH01-updated` | [SF-03 WAZUH01 runbook](docs/runbooks/SF-03-wazuh01-manager.md), steps 1–2 |
+| 2026-12-12 | Interrupted upgrade (dpkg half-configured, RCU stalls) repaired on console; `dpkg --audit` exit-code pitfall recorded | same runbook, step 2 |
+| 2026-12-12 | Wazuh repo key fingerprint `0DCF CA55 … 2911 1145` equal over two paths; `wazuh-manager` 4.14.11-1 held; ufw: 1514/1515 per agent only, API 55000 closed | same runbook, step 3; [ADR-0012](docs/adr/ADR-0012-wazuh-manager-only-to-splunk.md) |
+| 2026-12-13 | First signing with the **offline** lab CA (`wazuh01-uf`, serial `3AB7232D…35B628F9`); `.srl` on USB = SIEM01 | same runbook, step 4 |
+| 2026-12-13 | WAZUH01 UF → SIEM01 9997 mTLS → index `wazuh` (JSON, timestamp parsed) | same runbook, step 4; [evidence/SF-03/WAZUH01.md](evidence/SF-03/WAZUH01.md) |
+| 2026-12-13 | Enrollment with password (rotated after exposure); agents `001 siem01`, `002 web01` Active; SSH failures → rule 5710 in Splunk for both | same runbook, step 5 |
+| 2026-12-13 | GW01 DMZ exception WEB01 → WAZUH01 TCP 1514/1515 (logged, above block rules); empty-alias finding (`Loaded# 0`) fixed | same runbook, step 5; ADR-0012 |
+| 2026-12-13 | WAZUH01 and SIEM01 clocks within ±10 ms of NTP | same runbook, step 6 |
+| 2026-12-13 | GW01 updated to OPNsense 26.7.11p1 (FreeBSD 15.1-RELEASE-p8); rules and log flows intact after reboot | same runbook, step 7 |
+| 2026-12-13 | GW01 `os-wazuh-agent` → agent 003 Active, manager command paths off; plugin sshd filter gap fixed (extra syslog-ng file), SSH failures → 5710 in Splunk; rootcheck rule 100100 loaded | same runbook, step 7 |
+| 2026-12-14 | WireGuard GW01 ↔ sf-edge01 (10.200.0.0/30, GW01 initiates, OCI NSG UDP 51820 from home /32, edge AllowedIPs WAZUH01 only); agent 004 `sf-edge01` Active; SSH failures → 5710 | same runbook, step 8; [ADR-0014](docs/adr/ADR-0014-wireguard-gw01-edge-tunnel.md) |
+| 2026-12-14 | Incident: manager start timed out at boot (down 09:44–12:11 UTC); fixed with `TimeoutStartSec=300` | same runbook, step 9 |
+| 2026-12-14 | Rule 100100 confirmed on a real GW01 rootcheck scan with the manager up (only 503/506, no 510) | same runbook, step 10 |
+| 2026-12-14 | Splunk alert SF-WAZUH-001 "Wazuh index silent" live; positive test fired in Triggered Alerts | same runbook, step 11; [detection/](detection/README.md) |
+| 2026-12-14 | sf-edge01 reboot: tunnel, agent and iptables persistent; CIS SCA 50 → 76 % (batches 1–3: sysctl, sshd, PAM, AppArmor/auditd boot params, 53 audit rules locked); 63 remaining failures documented as exceptions | same runbook, step 12; [ADR-0015](docs/adr/ADR-0015-edge-cis-baseline-and-exceptions.md) |
+| 2026-12-15 | WS01 (Windows 11 Enterprise Eval 26H2) on CLIENTS 192.168.80.10, UEFI + Secure Boot + vTPM; failed installs root-caused to NVMe write latency on the shared HDD (fixed with SATA disk) | [SF-03 WS01 runbook](docs/runbooks/SF-03-ws01-windows-uf.md), steps 1–3 |
+| 2026-12-15 | GW01 LAB_SEG rule WS01 → SIEM01 9997 (above RFC1918 block) + SIEM01 ufw; Live View pass entries | same runbook, steps 4 and 12 |
+| 2026-12-15 | Splunk UF 10.6.2.5 on WS01 (SHA512 + Authenticode), cert `ws01-uf` from the offline lab CA, mTLS + ACK to SIEM01; index `wineventlog` | same runbook, steps 5–8; [ADR-0016](docs/adr/ADR-0016-windows-endpoint-telemetry.md) |
+| 2026-12-15 | Audit policy (4688 with command line, logon, account/group mgmt), 4104 script block logging, in-box Sysmon (SwiftOnSecurity config) → EID 1/3/8/11/22 in Splunk | same runbook, steps 10–11 |
+| 2026-12-15 | UF management port off; reboot keeps time zone, services and connection; snapshot `WS01-base-install` | same runbook, step 12 |
+| 2026-12-16 | WS01 follow-up: `inputs.conf` = Git; no orphan disk; w32time poll 900 s (was 8.4 s behind after cold boot, auto-sync proven incl. after a cold boot: boot 11:54:31, first sync 12:12:30, +0.75 s); EID 8 / 4688 noise classified (no ingestion filter); UF 30 s reconnect also on WEB01 | same runbook, step 13 |
+| 2026-12-16 | Windows detections live, each positive-tested with a benign trigger: SF-WIN-001 local Administrators add (fired 12:35:01), SF-WIN-002 sensor silent with boot guard (13:05:01; UF backlog delivered, no loss), SF-WIN-003 encoded PowerShell (13:25:00; no hits in 7 days besides tests), SF-WIN-004 discovery burst (18:30:01) | [detection/](detection/README.md); [evidence SF-03/WS01](evidence/SF-03/WS01.md) X30–X37 |
+| 2026-12-16 | SF-WAZUH-001 trigger 10:30:03 explained: splunkd started 10:29 (lab power-on), not a Wazuh outage | evidence SF-03/WS01 X32 |
+| 2026-12-16 | Detection hardening: boot guard on SF-WAZUH-001 (10:30 trigger was a SIEM01-start artifact); SF-WIN-001/003/004 select by index time (`-24h` range + `_index_*` window) — old logic proven to miss a late 4732 (lag 680 s), new logic fired 19:15:00 on the same test; `user` column without `NOT_TRANSLATED`; live = Git checked via `rest` | [detection/](detection/README.md); evidence SF-03/WS01 X38–X41 |
+| 2026-12-20 | Clock-ahead blind spot: WS01 +2 h test proved SF-WIN-001 missed a future-stamped 4732 with `latest=now`; SF-WIN-001/003/004 now `-24h` → `+1d`; new SF-WIN-005 (event timestamps > 5 min ahead of index time, 4 indexes, 7-day baseline clean); repeat test fired both SF-WIN-001 15:10:00 and SF-WIN-005 15:10:01; live = Git via `rest` | [detection/](detection/README.md); evidence SF-03/WS01 X42–X45; [case SF-IR-002](docs/cases/SF-IR-002-ws01-detection-validation.md) |
+| 2026-12-20 | Two investigation reports (lab): SF-IR-001 web/DMZ attack simulation 2026-12-08 (detection gaps, detection-only WAF, no alert notifications, WEB01 egress traced to Ubuntu call-home services by live capture) and SF-IR-002 WS01 detection validation | [docs/cases/](docs/cases/README.md) |
 
 ## DECIDED (ADRs)
 
@@ -90,6 +116,10 @@ _Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-def
 | [ADR-0009](docs/adr/ADR-0009-web-attack-defense-layer.md) | Web attack-and-defense layer (internal DMZ first, public decoy edge second) | Accepted 2026-12-07 |
 | [ADR-0010](docs/adr/ADR-0010-dmz-attack-firewall-policy.md) | Firewall policy for the DMZ and ATTACK segments | Accepted 2026-12-07 |
 | [ADR-0011](docs/adr/ADR-0011-authenticated-log-transport.md) | Mutually authenticated TLS for all log transport into SIEM01 | Accepted 2026-12-09 |
+| [ADR-0012](docs/adr/ADR-0012-wazuh-manager-only-to-splunk.md) | Wazuh manager only on WAZUH01, alerts to Splunk over the existing mTLS pipeline | Accepted 2026-12-13 |
+| [ADR-0014](docs/adr/ADR-0014-wireguard-gw01-edge-tunnel.md) | WireGuard tunnel GW01 ↔ sf-edge01 for cloud-to-lab telemetry (ADR-0013 reserved for the IoT draft) | Accepted 2026-12-14 |
+| [ADR-0015](docs/adr/ADR-0015-edge-cis-baseline-and-exceptions.md) | CIS baseline for the cloud edge sf-edge01 and its documented exceptions | Accepted 2026-12-14 |
+| [ADR-0016](docs/adr/ADR-0016-windows-endpoint-telemetry.md) | Windows endpoint telemetry from WS01 (UF, in-box Sysmon, classic event format) | Accepted 2026-12-15 |
 
 ## PLANNED
 
@@ -97,14 +127,16 @@ _Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-def
 |---|---|
 | Restrict lab internet egress (rule 5) to 80/443 (+ NTP if needed) | ADR-0006 |
 | CLIENTS → SERVERS rules for AD (narrow ports) when DC01 exists | ADR-0006 |
-| `os-wazuh-agent` on GW01 | SIEM phase (ADR-0005) |
 | Patch window procedure for DMZ/ATTACK (TEMP rule on → Apply → update → off → Apply) as a runbook | ADR-0010 |
 | More purple-team cycles (e.g. brute force, path traversal, command injection) with one detection each | ADR-0009 |
 | Phase B public decoy on sf-edge01 (subdomain, Let's Encrypt, NSG 80/443, WireGuard to GW01) | ADR-0009 — separate approval |
-| WAZUH01 (Wazuh 4.x manager only) → Splunk; Universal Forwarder on Windows | ADR-0007 |
+| Universal Forwarder on DC01 (WS01 done 2026-12-15) | ADR-0007, ADR-0016 |
+| Wazuh repo GPG key expires 2027-05-15: fetch new key, re-check fingerprint (reminder 2027-05-01) | ADR-0012 |
+| Wazuh upgrades: manager first, agents after; all packages held | ADR-0012 |
+| Optional: agent-side manager CA verification for enrollment | ADR-0012 |
 | Renew Splunk Web certificate before 2028-01-12 (reminder 2027-12-12); lab leaf certificates before 2028-12-08 (reminder 2028-11-08); Web CA to 2031-12-10, Root CA to 2036-12-06 | ADR-0011 |
 | CA rotation (new root, re-issue all leaf certificates) at the 2028 renewal or on suspected key compromise; CRL rejected 2026-12-11 (Splunk enforces CRLs only in FIPS mode) | ADR-0011 addendum |
-| Same mTLS pattern for new log sources (WAZUH01, Windows UF, edge over WireGuard) | ADR-0011 |
+| Same mTLS pattern for new log sources; WAZUH01 done 2026-12-13, WS01 2026-12-15 | ADR-0011 |
 | Block lab DNS bypass: egress 53/853 only from GW01 | ADR-0008 |
 | Splunk license renewal reminder 2027-05-25 | ADR-0007 |
 | DHCP for clients from GW01 or DC01; static addresses for servers | ADR-0004 |
@@ -126,7 +158,7 @@ _Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-def
 | SF-01 / SF-02 evidence files (incl. GW01 items 8–21) saved and sanitized | Owner |
 | Recheck OCI Cost Analysis weekly (billing lags 24–48 h) | Calendar |
 | Swap on the 4 GB edge once the Wazuh agent runs | Decision |
-| Remaining VMs (DC01, WAZUH01, WS01, LNX01, OPS01) | SF-03 / later phases |
+| Remaining VMs (DC01, LNX01, OPS01) | SF-03 / later phases |
 | Phase B domain details: domain name, DNS provider, MX records in use | Owner |
 | WEB01 first `apt full-upgrade` evidence; UF `sha512sum -c` OK line | Evidence capture |
 | Live UF `inputs.conf` text into the SF-04 runbook (rsyslog file done 2026-12-09) | `cat` on WEB01 |
@@ -138,7 +170,20 @@ _Last updated: 2026-12-11 12:50 (UTC). Current phase: **SF-04 web attack-and-def
 | Decide whether to report the rsyslog 8.2312 `ossl` peer-name finding to Ubuntu (upstream main already changed) | Owner decision |
 | GW01 `gw01-syslog` certificate serial not recorded | GW01 *Trust → Certificates* (i) |
 | Delete snapshots `GW01-pre-dmz` (and older) once GW01 is stable | Stability check |
-| Wazuh agent + FIM on `sf-edge01` (via WAZUH01 → Splunk) | SF-03 |
+| Unidentified `vmware-vmx` process using ~14.5 GB during the WAZUH01 build (host CPU starvation) | Admin PowerShell `CommandLine` |
+| WAZUH01 evidence files W01–W34 saved and sanitized (mask home + OCI public IPs); GW01 alias `WAZUH_AGENT` description fix; GW01 config backup after the DMZ rule | Owner |
+| Delete snapshot `WAZUH01-base-install` once WAZUH01 is stable | Stability check |
+| GW01 config backup + snapshot `GW01-pre-wazuh-agent` evidence; delete that snapshot when GW01 is stable | Owner |
+| Re-apply GW01 extra syslog-ng file after any reinstall (not in `config.xml`); re-check plugin filter after plugin updates | Runbook SF-03 WAZUH01 step 7 |
+| Per-agent silence alert (one agent Disconnected while others send; SF-WAZUH-001 cannot see it) | Next detection work |
+| sf-edge01: confirm final SCA score 76 % (206/63) and that 35722 / sysstat stay clean on the next day's scan | Next scan |
+| sf-edge01: re-check `nullok` in `/usr/share/pam-configs/unix` after `libpam-runtime` upgrades | Package upgrade |
+| Update `sf-nsg-ssh` and `sf-nsg-wg` if the home public IP changes | Event |
+| Host system drive 15.9 GiB free, below the ADR-0001 40 GiB floor — risk accepted 2026-12-15; reclaim candidates: SIEM01 `.vmem` files (2 × 8 GiB) | Owner, when space is needed |
+| WS01: 3,719 events 2026-12-15 ~12:00–16:55 UTC stamped ~+11 h (time-zone incident) — kept; search that window by `_indextime` | Known data-quality issue (ADR-0016) |
+| Splunkbase access (owner cannot sign in to splunk.com) → Windows / Sysmon add-ons, XML format | Owner |
+| WS01 detection evidence X30–X45 (screenshots from the 2026-12-16 and 2026-12-20 sessions) saved and sanitized | Owner |
+| More Windows detections (4104 decode/download, other privileged groups, clock skew); EID 8 `CtrlRoutine` / UF `bin` creators stay excluded narrowly if a rule touches them | Next detection work |
 | Raspberry Pi OS and connectivity | Hardware details (microSD, power) |
 | Log pipeline, detection, SOAR, AI integrations; Microsoft Sentinel (KQL) port | Later phases |
 | License choice | Before public release |

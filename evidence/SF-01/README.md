@@ -30,3 +30,7 @@ keep originals **outside Git** and commit only sanitized copies or text excerpts
 | 14 | `14-unattended-time.txt` | `20auto-upgrades`, `timedatectl` | 11b | yes |
 | 15 | `15-sshd-test.txt` | `sshd -T` excerpt + ubuntu OK / root denied | 11c | masked |
 | 16 | `16-cost-analysis.png` | Cost Analysis 2026-12-01…05 €0.00, all services (VERIFIED 2026-12-06) | follow-up | masked only |
+
+## Screenshots
+
+Not published in this copy; see [SCREENSHOTS.md](SCREENSHOTS.md).

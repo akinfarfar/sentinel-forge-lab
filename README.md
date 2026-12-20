@@ -1,10 +1,13 @@
 # Sentinel Forge
 
-A segmented SOC lab I build, attack and defend end to end: gateway, SIEM, a web DMZ, an attack segment,
-encrypted log pipelines and Splunk detections, with every step backed by a decision record and command-output evidence.
+I built this lab to work the way a small SOC works: a segmented network behind one gateway, a Splunk SIEM fed
+over authenticated pipelines, a Wazuh manager, a Windows endpoint with Sysmon, a web DMZ that gets attacked from
+its own attack segment, and a cloud edge. Every change has a decision record, a runbook and dated evidence, and
+the detections are tested by actually triggering them.
 
-> Home-lab learning and portfolio project, not a production environment. This is a curated public copy of a
-> private working repository; secrets, raw logs and host-specific details are kept out (see [SECURITY.md](SECURITY.md)).
+> Home-lab learning and portfolio project, not a production environment and not work experience. This is a
+> curated public copy of a private working repository. Secrets, raw logs and host-specific details are kept out
+> (see [SECURITY.md](SECURITY.md)).
 
 ![Lab in numbers](docs/img/stats.png)
 
@@ -14,26 +17,16 @@ encrypted log pipelines and Splunk detections, with every step backed by a decis
 
 | Segment | Network | Hosts | Purpose |
 |---|---|---|---|
-| SERVERS | 192.168.70.0/24 | SIEM01 (Splunk Enterprise) | Central SIEM |
-| CLIENTS | 192.168.80.0/24 | WS01, LNX01 (planned) | Endpoints |
+| SERVERS | 192.168.70.0/24 | SIEM01 (Splunk Enterprise 10.6), WAZUH01 (Wazuh 4.14 manager only) | SIEM and host telemetry |
+| CLIENTS | 192.168.80.0/24 | WS01 (Windows 11, in-box Sysmon, Splunk UF) | Endpoint |
 | MGMT | 192.168.90.0/24 | Admin host | Only segment that may manage GW01 |
-| DMZ | 192.168.60.0/24 | WEB01 (ModSecurity + OWASP CRS → Juice Shop, DVWA) | Attack target, no egress |
+| DMZ | 192.168.60.0/24 | WEB01 (ModSecurity + OWASP CRS in front of Juice Shop and DVWA) | Attack target, no internet egress |
 | ATTACK | 192.168.50.0/24 | KALI01 | Purple-team source |
+| OCI | 10.70.1.0/24 | sf-edge01 (Ubuntu 24.04 arm64, CIS 76 %) | Cloud edge, reports over WireGuard |
 
-All inter-segment traffic is routed and logged by **GW01 (OPNsense)**. GW01 resolves DNS over TLS to Quad9
-([ADR-0008](docs/adr/ADR-0008-gw01-dns-over-tls.md)); a cloud edge runs on OCI Always Free ([SF-01 runbook](docs/runbooks/SF-01-oci-edge.md)).
-
-## Detections
-
-| ID | Detects | Data | ATT&CK | Live test |
-|---|---|---|---|---|
-| [SF-WEB-001](detection/splunk/SF-WEB-001-sqli-per-source.spl) | SQL injection attempts per source | ModSecurity audit log | T1190 | Fired 2026-12-08 |
-| [SF-WEB-002](detection/splunk/SF-WEB-002-xss-per-source.spl) | XSS attempts per source | ModSecurity audit log | T1190 | Fired 2026-12-08 |
-| [SF-NET-001](detection/splunk/SF-NET-001-port-scan-from-lab.spl) | Port scan from the attack segment | OPNsense filterlog | T1046 | Fired 2026-12-08 |
-
-Thresholds, schedules and known blind spots are in [detection/README.md](detection/README.md).
-
-![Splunk triggered alerts](docs/img/splunk-triggered-alerts.png)
+GW01 (OPNsense) routes and logs all traffic between segments. It resolves DNS over TLS to Quad9, because my ISP
+rewrites plain UDP/53 answers upstream and that broke DNSSEC validation
+([ADR-0008](docs/adr/ADR-0008-gw01-dns-over-tls.md)).
 
 ## Log pipelines
 
@@ -41,47 +34,89 @@ Thresholds, schedules and known blind spots are in [detection/README.md](detecti
 |---|---|---|---|
 | GW01 firewall log | rsyslog over TLS, TCP 6514 | Client certificate, peer name pinned | [ADR-0011](docs/adr/ADR-0011-authenticated-log-transport.md) |
 | WEB01 WAF and OS logs | Splunk Universal Forwarder, TCP 9997 | Mutual TLS, CN checked | [ADR-0011](docs/adr/ADR-0011-authenticated-log-transport.md) |
+| WAZUH01 `alerts.json` | Splunk Universal Forwarder, TCP 9997 | Mutual TLS, CN checked | [ADR-0012](docs/adr/ADR-0012-wazuh-manager-only-to-splunk.md) |
+| WS01 Security, System, PowerShell, Sysmon | Splunk Universal Forwarder, TCP 9997 | Mutual TLS, CN checked, `useACK` | [ADR-0016](docs/adr/ADR-0016-windows-endpoint-telemetry.md) |
+| Wazuh agents (SIEM01, WEB01, GW01, sf-edge01) | Wazuh 1514/1515; the edge over WireGuard through GW01 | Enrollment password, per-agent key | [ADR-0012](docs/adr/ADR-0012-wazuh-manager-only-to-splunk.md), [ADR-0014](docs/adr/ADR-0014-wireguard-gw01-edge-tunnel.md) |
 
-SIEM01 runs a default-deny host firewall that admits each port only from its one sender.
-Configs: [infrastructure/siem01](infrastructure/siem01/README.md), [infrastructure/web01](infrastructure/web01/README.md).
+Forwarder certificates are signed by a lab CA whose key is kept offline on a USB stick. SIEM01 runs a default-deny
+host firewall that admits each port only from its sender. Configs are in [infrastructure/](infrastructure/).
 
-## Findings worth reading
+## Detections
 
-- **ISP-side DNS interception broke DNSSEC.** Plain UDP/53 answers were rewritten upstream, so the validating
-  resolver returned SERVFAIL. Proven with UDP vs TCP comparison and packet capture; fixed with DNS over TLS.
-  [ADR-0008](docs/adr/ADR-0008-gw01-dns-over-tls.md)
-- **A TLS driver silently skipped peer-name checks.** rsyslog's OpenSSL driver accepted a client certificate with
-  the wrong name; switching to the GnuTLS driver made the negative test fail as it should.
-  [ADR-0011](docs/adr/ADR-0011-authenticated-log-transport.md)
-- **Splunk's bundled PostgreSQL listened on all interfaces.** Found during host-firewall hardening and closed by
-  default-deny. [SF-04 transport hardening](docs/runbooks/SF-04-siem01-transport-hardening.md)
+Nine Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
+are in [detection/README.md](detection/README.md).
 
-## Evidence
+| ID | Detects | Data |
+|---|---|---|
+| [SF-WEB-001](detection/splunk/SF-WEB-001-sqli-per-source.spl) / [002](detection/splunk/SF-WEB-002-xss-per-source.spl) | SQLi / XSS attempts per source | ModSecurity audit log |
+| [SF-NET-001](detection/splunk/SF-NET-001-port-scan-from-lab.spl) | Port scan from the attack segment | OPNsense filterlog |
+| [SF-WAZUH-001](detection/splunk/SF-WAZUH-001-wazuh-index-silent.spl) | Wazuh index silent | `tstats` on `index=wazuh` |
+| [SF-WIN-001](detection/splunk/SF-WIN-001-local-admin-member-added.spl) | Member added to local Administrators (by SID, not name) | Security 4732 |
+| [SF-WIN-002](detection/splunk/SF-WIN-002-windows-sensor-silent.spl) | Windows host stopped sending | `tstats` per host |
+| [SF-WIN-003](detection/splunk/SF-WIN-003-encoded-powershell.spl) | Encoded PowerShell, any `-EncodedCommand` abbreviation, renamed binaries too | Sysmon 1, Security 4688 |
+| [SF-WIN-004](detection/splunk/SF-WIN-004-discovery-burst.spl) | Three or more discovery tools from one parent process | Sysmon 1 |
+| [SF-WIN-005](detection/splunk/SF-WIN-005-event-timestamps-ahead.spl) | Events stamped more than 5 minutes ahead of index time | 4 indexes |
+
+The Windows rules select by index time, not event time. I changed that after proving that a 4732 sent late by a
+stopped forwarder was never alerted on. SF-WIN-005 exists because of the second case below.
+
+## Investigation reports
+
+Two lab cases, written up the way I would hand them to a team lead: timeline, what the data proves, what it does
+not, and what I changed afterwards. Both embed the Splunk screenshots they rely on.
+
+- [SF-IR-001](docs/cases/SF-IR-001-web-dmz-attack.md): a web attack simulation against the DMZ. The WAF sat in
+  DetectionOnly for the first 75 minutes, the biggest wave (sqlmap) raised no alert at all, and the alerts that did
+  fire had no action configured. WEB01's daily blocked egress turned out to be Ubuntu call-home services, which I
+  traced with `tcpdump` and `ss` instead of guessing.
+- [SF-IR-002](docs/cases/SF-IR-002-ws01-detection-validation.md): a detection validation on WS01. Events stamped
+  hours in the future pointed to a blind spot in the index-time rules: with `latest=now` a future-stamped event is
+  never searched. I proved it with a controlled +2 h clock change, moved the range to `+1d`, added SF-WIN-005, and
+  repeated the test. Both rules fired.
 
 <table>
   <tr>
+    <td><img src="docs/cases/img/SF-IR-002/14-ab-latest-now-0-rows.png" alt="Same search with latest=now returns 0 rows"><br><sub>SF-IR-002: the same search with <code>latest=now</code> finds nothing</sub></td>
+    <td><img src="docs/cases/img/SF-IR-002/15-ab-latest-1d-1-row.png" alt="Same search with latest=+1d returns the event"><br><sub>with <code>latest=+1d</code> it finds the future-stamped 4732</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/splunk-triggered-alerts.png" alt="Splunk triggered alerts"><br><sub>Web and network rules firing during the DMZ test</sub></td>
     <td><img src="docs/img/gw01-lab-seg-rules.png" alt="GW01 lab segment firewall rules"><br><sub>GW01 lab segment policy (<a href="docs/adr/ADR-0006-lab-segment-firewall-policy.md">ADR-0006</a>)</sub></td>
-    <td><img src="docs/img/sf-net-001-trigger-history.png" alt="SF-NET-001 trigger history"><br><sub>SF-NET-001 fired on a live scan</sub></td>
   </tr>
 </table>
 
-Every claim is labelled **VERIFIED** (command output or screenshot, dated), **DECIDED** (ADR), **PLANNED** or
-**PENDING**. The full log is in [STATUS.md](STATUS.md); per-phase evidence tables are in [evidence/](evidence/README.md).
+## Other findings
+
+rsyslog's OpenSSL driver accepted a client certificate with the wrong name even with a pinned peer; the negative
+test only failed as it should after I switched to the GnuTLS driver
+([ADR-0011](docs/adr/ADR-0011-authenticated-log-transport.md)). Splunk 10's bundled PostgreSQL listened on all
+interfaces, which I found while writing the host firewall
+([SF-04 transport hardening](docs/runbooks/SF-04-siem01-transport-hardening.md)). On the cloud edge, four of the
+Wazuh SCA checks that still fail look like defects in the policy itself and three are arm64 limits, so I documented
+every remaining failure instead of chasing the score
+([ADR-0015](docs/adr/ADR-0015-edge-cis-baseline-and-exceptions.md)).
+
+## How claims are labelled
+
+Every claim is **VERIFIED** (command output or screenshot, dated), **DECIDED** (ADR), **PLANNED** or **PENDING**.
+The full log is in [STATUS.md](STATUS.md); per-phase evidence tables and sanitized screenshots are in
+[evidence/](evidence/README.md).
 
 ## Repository map
 
 ```text
-docs/adr/          11 architecture decision records, each with alternatives and a revisit trigger
-docs/runbooks/     step-by-step build procedures: goal, command, expected output, verification, rollback
-detection/         Splunk SPL rules with ATT&CK mapping
-infrastructure/    sanitized live configs (SIEM01 TLS receivers, WEB01 WAF tuning and forwarder)
-evidence/          per-phase verification tables
+docs/adr/          15 architecture decision records, each with alternatives and a revisit trigger
+docs/runbooks/     build procedures: goal, command, expected output, verification, rollback
+docs/cases/        investigation reports SF-IR-001 and SF-IR-002 with screenshots
+detection/         Splunk SPL rules and their tuning notes
+infrastructure/    sanitized live configs (SIEM01, WEB01, WAZUH01, WS01, GW01, sf-edge01)
+evidence/          per-phase verification tables and screenshot indexes
 STATUS.md          verified / decided / planned / pending
 ```
 
 ## Next
 
-Active Directory (DC01) and Windows endpoint telemetry into Splunk, then Microsoft Sentinel (KQL) for the same detections.
+Alerting on blocked egress from the DMZ, then Active Directory (DC01) with WS01 joined to the domain.
 
 ## License
 

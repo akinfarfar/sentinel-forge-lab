@@ -1,0 +1,4 @@
+```SF-WAZUH-001 Wazuh index silent | index wazuh (Wazuh manager alerts via WAZUH01 UF) | ATT&CK T1562.001 (Impair Defenses, detection of sensor loss) | schedule */15, range -60m to now, trigger results > 0, once, throttle 2h, severity High | boot guard (2026-12-16): quiet while splunkd has been up < 20 min```
+| tstats count where index=wazuh
+| eval splunkd_up_min=[| rest /services/server/info splunk_server=local | eval up=round((now()-startup_time)/60,0) | return $up]
+| where count=0 AND splunkd_up_min>=20

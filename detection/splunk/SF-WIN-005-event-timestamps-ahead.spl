@@ -1,0 +1,7 @@
+```SF-WIN-005 Event timestamps ahead of indexer | indexes wineventlog, web, wazuh, network | data quality / detection integrity (a source whose clock runs ahead is invisible to the index-time rules) | schedule */5, range -24h to +7d + index-time window -6m@m to -1m@m, for each result, throttle host 2h, severity Medium | skew = _time - _indextime; > 300 s = event stamped more than 5 min in the future```
+index IN (wineventlog, web, wazuh, network) _index_earliest=-6m@m _index_latest=-1m@m
+| eval skew=_time-_indextime
+| where skew>300
+| stats count max(skew) as max_skew min(_indextime) as first_idx by host index
+| eval skew_min=round(max_skew/60,1), first_idx=strftime(first_idx,"%F %T")
+| table host index count skew_min first_idx

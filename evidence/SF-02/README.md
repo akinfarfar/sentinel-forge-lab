@@ -37,3 +37,7 @@ and commit only sanitized copies or text excerpts.
 | 19 | `19-lab-seg-rules.png` | *Firewall → Rules → LAB_SEG* with the 5 rules in order (+ aliases, group) | GW01 12 | yes | VERIFIED |
 | 20 | `20-pfctl-sr.txt` | `pfctl -sr` excerpt (anti-spoof + LAB_SEG rules) | GW01 12 | yes | VERIFIED |
 | 21 | `21-live-traffic-test.txt` | Step 13 test results + firewall live log excerpt (done from SIEM01, see [evidence/SF-03](../SF-03/README.md) items 9–10) | GW01 13 | yes | VERIFIED (spoof test PENDING) |
+
+## Screenshots
+
+Sanitized screenshots in time order: [SCREENSHOTS.md](SCREENSHOTS.md).

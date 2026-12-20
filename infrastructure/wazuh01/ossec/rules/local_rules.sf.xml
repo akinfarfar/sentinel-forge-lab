@@ -1,0 +1,9 @@
+<!-- Appended to /var/ossec/etc/rules/local_rules.xml on WAZUH01 (backup ~/local_rules.xml.bak). -->
+<!-- Sentinel Forge: /boot/efi is FAT (msdosfs), which has no hard links, so the rootcheck link-count test always mismatches -->
+<group name="local,rootcheck,">
+  <rule id="100100" level="0">
+    <if_sid>510</if_sid>
+    <match>Files hidden inside directory '/boot/efi</match>
+    <description>Rootcheck link-count false positive on FAT /boot/efi</description>
+  </rule>
+</group>

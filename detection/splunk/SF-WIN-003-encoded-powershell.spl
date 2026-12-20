@@ -1,0 +1,7 @@
+```SF-WIN-003 Encoded PowerShell command line | index wineventlog, Sysmon EID 1 + Security 4688 | ATT&CK T1059.001, T1027.010 | schedule */5, range -24h to +1d + index-time window -6m@m to -1m@m, for each result, throttle host,cmd 30m, severity High | matches every abbreviation of -EncodedCommand (-e, -ec, -enc...) and renamed copies via OriginalFileName; user drops the classic header value NOT_TRANSLATED```
+index=wineventlog ((source="WinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1) OR (source="WinEventLog:Security" EventCode=4688)) (powershell OR pwsh) _index_earliest=-6m@m _index_latest=-1m@m
+| eval cmd=coalesce(CommandLine, Process_Command_Line), proc=coalesce(Image, New_Process_Name), parent=coalesce(ParentImage, Creator_Process_Name), user=if(EventCode=4688, mvindex(Account_Name,0), mvfilter(User!="NOT_TRANSLATED"))
+| where match(proc, "(?i)(powershell|pwsh)\.exe$") OR match(OriginalFileName, "(?i)^(powershell\.exe|pwsh\.dll)$")
+| where match(cmd, "(?i)\s[-/\x{2013}\x{2014}]e(c|n[a-z]*)?\s+['\"]?[A-Za-z0-9+/]{16,}={0,2}")
+| stats min(_time) as first_seen values(source) as sources values(parent) as parent values(user) as user count by host cmd
+| eval first_seen=strftime(first_seen,"%Y-%m-%d %H:%M:%S")

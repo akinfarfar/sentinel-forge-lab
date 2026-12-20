@@ -1,0 +1,7 @@
+```SF-WIN-002 Windows sensor silent | index wineventlog (tstats, per host) | ATT&CK T1562.001 (detection of sensor loss) | schedule */5, range -7d to now, for each result, throttle host 2h, severity High | boot guard: quiet while splunkd has been up < 20 min```
+| tstats latest(_time) as last_seen where index=wineventlog by host
+| eval silent_min=round((now()-last_seen)/60,0)
+| eval splunkd_up_min=[| rest /services/server/info splunk_server=local | eval up=round((now()-startup_time)/60,0) | return $up]
+| where silent_min>=15 AND splunkd_up_min>=20
+| eval last_seen=strftime(last_seen,"%Y-%m-%d %H:%M:%S")
+| table host last_seen silent_min splunkd_up_min

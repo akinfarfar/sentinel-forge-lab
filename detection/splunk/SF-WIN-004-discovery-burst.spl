@@ -1,0 +1,9 @@
+```SF-WIN-004 Discovery command burst | index wineventlog, Sysmon EID 1 | ATT&CK T1033, T1082, T1016, T1087.001 | schedule */5, range -24h to +1d + index-time window -11m@m to -1m@m (overlapping), for each result, throttle host,ParentProcessGuid 60m, severity High | >= 3 distinct discovery tools from one parent process; OriginalFileName mapped (systeminfo = sysinfo.exe, nltest = nltestrk.exe)```
+index=wineventlog source="WinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1 _index_earliest=-11m@m _index_latest=-1m@m
+| eval img=lower(mvindex(split(Image,"\\"),-1)), ofn=lower(OriginalFileName), user=mvfilter(User!="NOT_TRANSLATED")
+| eval tool=case(ofn="sysinfo.exe","systeminfo.exe", ofn="nltestrk.exe","nltest.exe", isnotnull(ofn) AND ofn!="-", ofn, true(), img)
+| where in(tool, "whoami.exe","systeminfo.exe","ipconfig.exe","net.exe","net1.exe","nltest.exe","hostname.exe","quser.exe","tasklist.exe","netstat.exe","arp.exe","route.exe")
+| stats dc(tool) as tools values(tool) as tool_list min(_time) as first_seen max(_time) as last_seen values(user) as user count by host ParentProcessGuid ParentImage
+| where tools>=3
+| eval span_s=round(last_seen-first_seen,0), first_seen=strftime(first_seen,"%Y-%m-%d %H:%M:%S")
+| fields - last_seen

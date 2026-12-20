@@ -1,11 +1,11 @@
 # Evidence
 
+> **Public showcase note:** this repository is a curated copy of a private working repository. Evidence tables
+> reference raw command-output files (`*.txt`) that stay private. Sanitized screenshots are included: each phase
+> folder has a `SCREENSHOTS.md` index, and the investigation reports in [docs/cases/](../docs/cases/README.md) embed their own.
+
 Test and verification reports go here as Markdown. Raw logs, PCAPs and screenshots containing identifiers
 stay **outside** Git; reference them by name and hash instead.
-
-> **Public showcase note:** this repository is a curated copy of a private working repository. The evidence
-> tables below reference raw files (`*.txt`, `*.png`) that stay private; a small, reviewed screenshot gallery is in
-> [docs/img/](../docs/img/) and shown in the top-level README.
 
 ## Report format
 

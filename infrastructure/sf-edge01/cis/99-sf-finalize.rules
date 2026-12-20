@@ -1,0 +1,2 @@
+## /etc/audit/rules.d/99-sf-finalize.rules (mode 640) - make the audit configuration immutable until reboot
+-e 2

@@ -40,3 +40,7 @@ commit only sanitized copies or text excerpts.
 | 20 | `20-splunk-web-cert.txt` | `openssl x509` (console) vs browser fingerprint; `http://` → connection reset | 13 | 19:07 | VERIFIED |
 | 21 | `21-spoof-egress-test.txt` | Spoofed SERVERS source from a CLIENTS VM; per-segment egress split | — | — | PENDING (needs CLIENTS VM) |
 | 22 | `22-gw01-config-backup.txt` | Proof a `config.xml` backup exists outside Git (file name, date, hash — not content) | ADR-0008 | — | PENDING |
+
+## Screenshots
+
+Sanitized screenshots in time order: [SCREENSHOTS.md](SCREENSHOTS.md).

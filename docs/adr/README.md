@@ -18,6 +18,10 @@ A decision is never edited away: if it changes, write a new ADR and mark the old
 | [0009](ADR-0009-web-attack-defense-layer.md) | Web attack-and-defense layer (internal DMZ first, public decoy edge second) | Accepted | 2026-12-07 |
 | [0010](ADR-0010-dmz-attack-firewall-policy.md) | Firewall policy for the DMZ and ATTACK segments | Accepted | 2026-12-07 |
 | [0011](ADR-0011-authenticated-log-transport.md) | Mutually authenticated TLS for all log transport into SIEM01 | Accepted | 2026-12-09 |
+| [0012](ADR-0012-wazuh-manager-only-to-splunk.md) | Wazuh manager only on WAZUH01, alerts to Splunk over the existing mTLS pipeline | Accepted | 2026-12-13 |
+| [0014](ADR-0014-wireguard-gw01-edge-tunnel.md) | WireGuard tunnel GW01 ↔ sf-edge01 for cloud-to-lab telemetry (0013 reserved: IoT draft) | Accepted | 2026-12-14 |
+| [0015](ADR-0015-edge-cis-baseline-and-exceptions.md) | CIS baseline for the cloud edge sf-edge01 and its documented exceptions | Accepted | 2026-12-14 |
+| [0016](ADR-0016-windows-endpoint-telemetry.md) | Windows endpoint telemetry from WS01 (UF, in-box Sysmon, classic event format) | Accepted | 2026-12-15 |
 
 ## Expected upcoming decisions (topics only, not yet written)
 
