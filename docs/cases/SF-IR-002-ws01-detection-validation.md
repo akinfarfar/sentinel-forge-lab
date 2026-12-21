@@ -155,6 +155,11 @@ throttle field as `hosts`, which doesn't exist, so every host would have shared 
 
 Retest at 15:05:13: SF-WIN-001 at 15:10:00 and SF-WIN-005 at 15:10:01, about 4 min 47 s.
 
+![Old and new search window for the late event and the future-stamped event](img/SF-IR-002/diagram-search-window.svg)
+
+The two fixes close different holes: selecting by index time catches the late event, and the `+1d` upper bound
+catches the future-stamped one. Neither was enough on its own.
+
 ## Detection performance
 
 | Rule | Trigger | Alert | TTD | Note |

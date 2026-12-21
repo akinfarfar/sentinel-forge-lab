@@ -105,6 +105,8 @@ The `motd.ubuntu.com` answers are exactly the five addresses dropped on 12-08 at
 with WEB01's own address, not from a container network. The side effect matters more than the noise: with DMZ
 egress closed, unattended security updates on WEB01 have never worked.
 
+![Each blocked burst mapped to its process, the GW01 rule and the fix](img/SF-IR-001/diagram-egress.svg)
+
 On 12-20 at 13:27 I disabled `motd-news.timer` and `fwupd-refresh.timer`, held snap refreshes and set
 `apt_news=false` (rollback: `systemctl enable --now ...`, `snap refresh --unhold`, `pro config set apt_news=true`).
 `update-notifier-motd.timer` is still there and gets checked after its next run.
@@ -163,6 +165,11 @@ Three of six waves alerted. From the first web attack (13:37:53) to the first al
 | Scan 3 | 16:20 | 16:25:00 | under 5 min | threshold met in the first window |
 | XSS, DetectionOnly | 16:34:28 | none | | 2 and 1 hits, below threshold by design |
 | XSS, blocking | 17:02:52 | 17:20:00 | 17 min 8 s | 17:15 run used the wrong SPL (F7) |
+
+![The six waves side by side: WAF mode, result and alert](img/SF-IR-001/diagram-waves.svg)
+
+Put side by side, the waves show two separate gaps: the rules were written after the first two waves, and the
+threshold left the two DetectionOnly XSS requests out on purpose.
 
 ## Recommendations
 
