@@ -1,0 +1,4 @@
+host,index,max_silence_min
+gw01.sf.home.arpa,network,10
+web01,os,15
+wazuh01,wazuh,20

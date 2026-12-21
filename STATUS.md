@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-20 18:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
+_Last updated: 2026-12-21 16:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
 
 ## Phase overview
 
@@ -101,6 +101,12 @@ _Last updated: 2026-12-20 18:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | 2026-12-20 | Clock-ahead blind spot: WS01 +2 h test proved SF-WIN-001 missed a future-stamped 4732 with `latest=now`; SF-WIN-001/003/004 now `-24h` → `+1d`; new SF-WIN-005 (event timestamps > 5 min ahead of index time, 4 indexes, 7-day baseline clean); repeat test fired both SF-WIN-001 15:10:00 and SF-WIN-005 15:10:01; live = Git via `rest` | [detection/](detection/README.md); evidence SF-03/WS01 X42–X45; [case SF-IR-002](docs/cases/SF-IR-002-ws01-detection-validation.md) |
 | 2026-12-20 | Two investigation reports (lab): SF-IR-001 web/DMZ attack simulation 2026-12-08 (detection gaps, detection-only WAF, no alert notifications, WEB01 egress traced to Ubuntu call-home services by live capture) and SF-IR-002 WS01 detection validation | [docs/cases/](docs/cases/README.md) |
 | 2026-12-20 | WEB01 call-home traffic removed (motd-news, fwupd, apt-news, then `snapd`, which the hourly Wazuh syscollector scan kept waking); new SF-NET-002 blocked egress from DMZ (index time, internet/private split, 7-day baseline 0), test 18:36:38 → fired 18:40:01 with 2 results; live = Git via `rest` | [detection/](detection/README.md); evidence SF-04 items 54–59; [case SF-IR-001](docs/cases/SF-IR-001-web-dmz-attack.md) |
+| 2026-12-20 | Security check-up of the lab (sample engagement): read-only host scripts, GW01 ruleset read, scans from ATTACK, DMZ lateral test, OCI NSG read; 13 findings + 3 notes, every one cross-checked by two sources | Check-up report (Turkish, outside Git) |
+| 2026-12-20 | WAZUH01 API: default credentials for `wazuh` and `wazuh-wui` worked (HTTP 200) → both rotated, `api.yaml` `host: ['127.0.0.1']`; defaults 401, LAN refused, 4 agents Active | Check-up finding B1 |
+| 2026-12-20 | GW01 updated 26.7.11p1 → 26.7.11p3 (firmware screen "no updates available") | Check-up finding B4 |
+| 2026-12-21 | SIEM01: retired key `SHA256:y2K8W305…` removed from `authorized_keys` (line had a CRLF ending, first `sed` matched nothing); old key now refused, new key works | Check-up finding B9 |
+| 2026-12-21 | New health rule SF-OPS-001 host log source silent (lookup of expected sources, thresholds from gap analysis); live test: WEB01 UF stopped → alert after 17 min | [detection/](detection/README.md); finding B2 |
+| 2026-12-21 | WEB01 patch window 16:27–16:43 UTC: snapshot `WEB01-pre-b3-patch`, TEMP DMZ egress on → 60 security updates (libc6, dbus, perl, gpg, krb5, python3.12 …) → off, reboot; GW01 log block → pass → block | Check-up finding B3 |
 
 ## DECIDED (ADRs)
 
@@ -161,7 +167,7 @@ _Last updated: 2026-12-20 18:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | Swap on the 4 GB edge once the Wazuh agent runs | Decision |
 | Remaining VMs (DC01, LNX01, OPS01) | SF-03 / later phases |
 | Phase B domain details: domain name, DNS provider, MX records in use | Owner |
-| WEB01 first `apt full-upgrade` evidence; UF `sha512sum -c` OK line | Evidence capture |
+| UF `sha512sum -c` OK line for WEB01 | Evidence capture |
 | Live UF `inputs.conf` text into the SF-04 runbook (rsyslog file done 2026-12-09) | `cat` on WEB01 |
 | Sanitized WEB01 `compose.yaml` in `infrastructure/web01/` (password → placeholder) | Copy from WEB01 |
 | Git ↔ live alert drift: SF-NET-001 field names, SF-WEB-002 title | [detection/README.md](detection/README.md) |
@@ -176,7 +182,7 @@ _Last updated: 2026-12-20 18:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | Delete snapshot `WAZUH01-base-install` once WAZUH01 is stable | Stability check |
 | GW01 config backup + snapshot `GW01-pre-wazuh-agent` evidence; delete that snapshot when GW01 is stable | Owner |
 | Re-apply GW01 extra syslog-ng file after any reinstall (not in `config.xml`); re-check plugin filter after plugin updates | Runbook SF-03 WAZUH01 step 7 |
-| Per-agent silence alert (one agent Disconnected while others send; SF-WAZUH-001 cannot see it) | Next detection work |
+| Per-agent silence alert for sf-edge01 and GW01 Wazuh agents (SF-OPS-001 sees `wazuh01/wazuh` as one source) | Next detection work |
 | sf-edge01: confirm final SCA score 76 % (206/63) and that 35722 / sysstat stay clean on the next day's scan | Next scan |
 | sf-edge01: re-check `nullok` in `/usr/share/pam-configs/unix` after `libpam-runtime` upgrades | Package upgrade |
 | Update `sf-nsg-ssh` and `sf-nsg-wg` if the home public IP changes | Event |
@@ -185,6 +191,9 @@ _Last updated: 2026-12-20 18:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | Splunkbase access (owner cannot sign in to splunk.com) → Windows / Sysmon add-ons, XML format | Owner |
 | WS01 detection evidence X30–X45 (screenshots from the 2026-12-16 and 2026-12-20 sessions) saved and sanitized | Owner |
 | More Windows detections (4104 decode/download, other privileged groups, clock skew); EID 8 `CtrlRoutine` / UF `bin` creators stay excluded narrowly if a rule touches them | Next detection work |
+| Check-up open findings: B5 antispoof/egress split + spoof test, B6 GUI TOTP, B7 WEB01 ufw + `DOCKER-USER`, B8 delete snapshots only with the VM off (runbook), B10–B13 GW01 hardening | Check-up report |
+| WEB01: weekly patch window until an internal apt cache (apt-cacher-ng) exists; container image digests still from 2026-12-08; 10 DMZ blocks right after the 16:41 reboot not yet identified | Next WEB01 work |
+| Delete snapshot `WEB01-pre-b3-patch` with WEB01 powered off | After one stable day |
 | Raspberry Pi OS and connectivity | Hardware details (microSD, power) |
 | Log pipeline, detection, SOAR, AI integrations; Microsoft Sentinel (KQL) port | Later phases |
 | License choice | Before public release |

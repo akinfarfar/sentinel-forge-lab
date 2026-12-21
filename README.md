@@ -43,7 +43,7 @@ host firewall that admits each port only from its sender. Configs are in [infras
 
 ## Detections
 
-Ten Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
+Eleven Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
 are in [detection/README.md](detection/README.md).
 
 | ID | Detects | Data |
@@ -57,6 +57,7 @@ are in [detection/README.md](detection/README.md).
 | [SF-WIN-003](detection/splunk/SF-WIN-003-encoded-powershell.spl) | Encoded PowerShell, any `-EncodedCommand` abbreviation, renamed binaries too | Sysmon 1, Security 4688 |
 | [SF-WIN-004](detection/splunk/SF-WIN-004-discovery-burst.spl) | Three or more discovery tools from one parent process | Sysmon 1 |
 | [SF-WIN-005](detection/splunk/SF-WIN-005-event-timestamps-ahead.spl) | Events stamped more than 5 minutes ahead of index time | 4 indexes |
+| [SF-OPS-001](detection/splunk/SF-OPS-001-host-log-source-silent.spl) | A Linux host or the firewall stopped sending, each source against its own threshold | `tstats` + [lookup](detection/splunk/lookups/sf_expected_sources.csv) |
 
 The Windows rules select by index time, not event time. I changed that after proving that a 4732 sent late by a
 stopped forwarder was never alerted on. SF-WIN-005 exists because of the second case below.
@@ -86,6 +87,17 @@ not, and what I changed afterwards. Both embed the Splunk screenshots they rely 
     <td><img src="docs/img/gw01-lab-seg-rules.png" alt="GW01 lab segment firewall rules"><br><sub>GW01 lab segment policy (<a href="docs/adr/ADR-0006-lab-segment-firewall-policy.md">ADR-0006</a>)</sub></td>
   </tr>
 </table>
+
+## Security check-up
+
+In December 2026 I ran the lab through the same check-up I offer as a service: read-only scripts on every Linux
+host, a read of the GW01 ruleset, scans from the attack segment, a lateral test from the DMZ and a read of the OCI
+network rules. It produced 13 findings, each confirmed by two independent sources. The Wazuh API still accepted its
+default credentials, a retired SSH key was still authorized on SIEM01 (its line ended in a CRLF, so my first `sed`
+removed nothing), and WEB01 had not been patched since it was built because the DMZ has no internet egress. Nothing
+alerted when WEB01 stopped sending logs for 47 minutes, which is why SF-OPS-001 exists: thresholds per source come from
+a 24 hour gap analysis, and the live test fired 17 minutes after I stopped the forwarder. Five findings, all three
+high ones included, are fixed and logged in [STATUS.md](STATUS.md); the rest are listed there as pending.
 
 ## Other findings
 

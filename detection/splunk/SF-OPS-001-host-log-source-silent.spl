@@ -1,0 +1,10 @@
+```SF-OPS-001 Host log source silent | index network, os, wazuh (tstats, per host and index) | ATT&CK T1562.001 (sensor loss) | lookup sf_expected_sources.csv | schedule */5, range irrelevant (tstats has its own), for each result, throttle host,index 2h, severity High```
+| inputlookup sf_expected_sources.csv
+| join type=left host index
+    [| tstats max(_indextime) AS last_idx where index IN (os, network, wazuh) earliest=-24h latest=+1d by host index]
+| eval silent_min=round((now()-coalesce(last_idx,0))/60,1)
+| where silent_min>max_silence_min
+| eval splunkd_up_min=[| rest /services/server/info splunk_server=local | eval m=round((now()-startup_time)/60) | return $m]
+| where splunkd_up_min>=20
+| eval last_seen=if(isnull(last_idx),"none in 24h",strftime(last_idx,"%F %T"))
+| table host index max_silence_min silent_min last_seen splunkd_up_min

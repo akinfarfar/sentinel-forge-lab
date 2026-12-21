@@ -16,6 +16,7 @@ title (app *Search & Reporting*, owner admin, private).
 | [SF-WIN-003](splunk/SF-WIN-003-encoded-powershell.spl) | Encoded PowerShell command line | `index=wineventlog` Sysmon EID 1 + Security 4688 | T1059.001, T1027.010 | `powershell`/`pwsh` (also renamed, via `OriginalFileName`) with any abbreviation of `-EncodedCommand` + ≥ 16 base64 chars | Fired 2026-12-16 13:25:00 UTC (benign encoded `Get-Date`, `-e` form); 7-day history: only the 2 test rows |
 | [SF-WIN-004](splunk/SF-WIN-004-discovery-burst.spl) | Discovery command burst | `index=wineventlog` Sysmon EID 1 | T1033, T1082, T1016, T1087.001 | ≥ 3 distinct discovery tools (`whoami`, `systeminfo`, `ipconfig`, `net`, `nltest`, …) from one `ParentProcessGuid` in a 10-min window | Fired 2026-12-16 18:30:01 UTC (`whoami; hostname; ipconfig /all; systeminfo; net user` from PowerShell, tools = 5) |
 | [SF-WIN-005](splunk/SF-WIN-005-event-timestamps-ahead.spl) | Event timestamps ahead of indexer | `wineventlog`, `web`, `wazuh`, `network` | data quality (detection integrity) | `_time - _indextime > 300 s` per host and index (event stamped more than 5 min in the future) | 7-day baseline: only WS01 (2026-12-15 backfill + 2026-12-20 test). Fired 2026-12-20 15:10:01 UTC for a WS01 +2 h clock test at 15:05:13 (SF-WIN-001 fired 15:10:00 on the same test) |
+| [SF-OPS-001](splunk/SF-OPS-001-host-log-source-silent.spl) | Host log source silent | `os`, `network`, `wazuh` (`tstats`, per host and index) + [lookup](splunk/lookups/sf_expected_sources.csv) | T1562.001 (sensor loss) | last *indexed* event per expected host/index older than its own threshold (network 10, os 15, wazuh 20 min); a source missing for 24 h counts as silent; boot guard `splunkd_up_min >= 20` | Control 2026-12-21: fake host in the lookup → 1 row, real sources → 0. Live: WEB01 UF stopped 15:52:59 UTC → fired 16:10:01 (`triggered_alerts=1`); 16:15 run suppressed by throttle; 16:20 and 16:25 runs 0 rows after restart |
 
 Common alert settings: Scheduled, cron `*/5 * * * *`, time range `-6m@m` → `-1m@m` (one minute for indexing delay),
 trigger *Number of results > 0*, **For each result**, throttle 30 minutes by the rule's key fields (`src_ip` for the
@@ -39,6 +40,7 @@ before *Save*; check with `| rest /servicesNS/-/-/saved/searches | table title d
 | SF-WIN-004 | `*/5 * * * *` | `-24h` → `+1d` | **`-11m@m` → `-1m@m`** (overlapping: a burst across a 5-min boundary is seen whole) | for each result | `host,ParentProcessGuid` 60 min (stops the overlap from alerting twice) |
 | SF-WIN-005 (data quality) | `*/5 * * * *` | `-24h` → **`+7d`** | `-6m@m` → `-1m@m` | for each result | `host` 2 h, severity Medium |
 | SF-NET-002 | `*/5 * * * *` | `-24h` → `+1d` | `-6m@m` → `-1m@m` | for each result | `src_ip,dest_scope` 60 min |
+| SF-OPS-001 (health) | `*/5 * * * *` | (in `tstats`: `-24h` → `+1d`) | — | for each result | `host,index` 2 h |
 
 How the Windows rules were tuned (2026-12-16, WS01): field names checked on real events first (classic format,
 no Windows add-on); thresholds from WS01's own data — largest gap while running 6 min (→ SF-WIN-002 at 15 min),
@@ -71,7 +73,7 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
   Desktop Users `S-1-5-32-555`) and domain groups (4728/4756, after DC01) are not covered. Windows writes no member
   name in 4732 — only the SID; resolve with `Get-LocalUser -SID` or the matching 4720.
 - SF-WIN-002 only knows hosts that sent data in the last 7 days; a host silent for longer disappears from the result.
-  A lookup of expected hosts would close this.
+  A lookup of expected hosts would close this (done for the Linux sources in SF-OPS-001; WS01 stays on SF-WIN-002).
 - SF-WIN-003 sees the command line only. Code run through other routes (`-Command` with
   `FromBase64String`, a script file, a renamed host other than PowerShell) is not covered; 4104 keeps the decoded code
   but is not a rule yet. Duplicate Sysmon/4688 events collapse into one row (`stats by host cmd`).
@@ -85,6 +87,7 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
   because WEB01's call-home services were removed on 2026-12-20 (case SF-IR-001, F6): a new package that phones home
   will fire it, which is intended. Every Wazuh syscollector run (hourly) used to wake `snapd`, which then tried
   `api.snapcraft.io` even with refreshes held; removing `snapd` was the fix, not an exception in the rule.
+- SF-OPS-001 thresholds come from a 24 h gap analysis on 2026-12-21, not a guess: while running, `wazuh01/wazuh` idles 9–10 min every 30 min, `gw01/network` and `web01/os` never go 5 min without an event; the nightly lab shutdown (~710 min on every source) is handled by the boot guard. It only knows the sources in the lookup — a new host must be added there (rows: `host,index,max_silence_min`). It looks at `_indextime`, so a host that sends old or future-stamped events still counts as alive; SF-WIN-005 covers the clock side. Found by the 2026-12-20 check-up (finding B2): WEB01 sent no OS/web logs for 47 min after an online snapshot consolidation, while its Wazuh agent stayed Active and no alert fired.
 - Source IPs are lab addresses; in Phase B (public edge) the same logic needs allow-lists and higher thresholds.
 
 ## Drift between Git and the live alerts (2026-12-08)
@@ -92,6 +95,7 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
 - Live SF-NET-001 uses Turkish field names from the build session (`port_sayisi`, `ilk`, `son`, `sure_sn`); Git uses
   English names. Logic is identical. PENDING: paste the Git version into the live alert.
 - Live SF-WEB-002 is titled only `SF-WEB-002`. PENDING: rename to `SF-WEB-002 XSS attempts per source`.
+- Live SF-OPS-001 = Git (created and checked with the `rest` search on 2026-12-21 15:51; `alert.track=1`, throttle `host,index` 2h, severity 4).
 - Live SF-NET-002 = Git (created and checked with the `rest` search on 2026-12-20 18:34).
 - Live SF-WIN-001 … SF-WIN-005 and SF-WAZUH-001 = Git (SF-WIN-001/003/004 `+1d` and SF-WIN-005 checked 2026-12-20 ~15:00 with the `rest` search above; first checked 2026-12-16 19:15).
   SF-WAZUH-001's inline `earliest=-60m` is gone (replaced by the boot-guard version).
