@@ -1,0 +1,15 @@
+[Unit]
+Description=Sentinel Forge 5651 archive: seal and copy finished days, then check the whole archive
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+StandardOutput=null
+ExecStart=/usr/local/sbin/sf5651-sign.sh
+ExecStart=/usr/local/sbin/sf5651-copy.sh
+# Runs after success and after failure, so Splunk always gets a fresh check result
+ExecStopPost=/bin/bash -c '/usr/local/sbin/sf5651-verify.sh | logger -t sf5651-verify'
+# The gateway may still be booting when the lab starts: try again until the timestamp works
+Restart=on-failure
+RestartSec=10min

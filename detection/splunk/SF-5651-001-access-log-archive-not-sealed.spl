@@ -1,0 +1,16 @@
+```SF-5651-001 Access log archive not sealed | index os, sourcetype sf5651:status | health check: signing, archive integrity, missing last day, off-host copy | schedule */5, last 30 days, once, throttle 2h, severity High```
+index=os sourcetype=sf5651:status base="/var/log/sf5651"
+| eval run=if(status="run_finished",_time,null()), rf=if(status="run_finished",failed,null()), sealed=if(status="sealed",day,null()), disk=if(status="verify_finished",last_sealed,null()), vb=if(status="verify_finished",bad,null()), cf=if(status="copy_finished",copy_failed,null()), lc=if(status="copy_finished",last_copied,null())
+| stats count AS events latest(run) AS last_run latest(rf) AS run_failed max(sealed) AS splunk_last latest(disk) AS disk_last latest(vb) AS bad_days latest(cf) AS copy_failed latest(lc) AS last_copied
+| appendcols [| rest /services/server/info splunk_server=local | eval up_min=round((now()-startup_time)/60) | fields up_min]
+| where up_min>=20
+| eval day_start=relative_time(now(),"@d")
+| eval p1=if(isnull(last_run) OR (last_run<day_start AND now()>day_start+1800),"no signing run today",null())
+| eval p2=if(run_failed>0,"signing failed",null())
+| eval p3=if(bad_days>0,"archive check found bad days",null())
+| eval p4=if(isnotnull(splunk_last) AND (disk_last="none" OR disk_last<splunk_last),"last sealed day missing on disk",null())
+| eval p5=if(copy_failed>0 OR (isnotnull(splunk_last) AND (isnull(last_copied) OR last_copied="none" OR last_copied<splunk_last)),"off-host copy missing",null())
+| eval problem=mvappend(p1,p2,p3,p4,p5)
+| where isnotnull(problem)
+| convert ctime(last_run)
+| table problem last_run splunk_last disk_last bad_days last_copied

@@ -1,0 +1,10 @@
+[Unit]
+Description=Seal the 5651 archive every night (catches up after the lab was off)
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 UTC
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

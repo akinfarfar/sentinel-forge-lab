@@ -22,6 +22,7 @@ A decision is never edited away: if it changes, write a new ADR and mark the old
 | [0014](ADR-0014-wireguard-gw01-edge-tunnel.md) | WireGuard tunnel GW01 ↔ sf-edge01 for cloud-to-lab telemetry (0013 reserved: IoT draft) | Accepted | 2026-12-14 |
 | [0015](ADR-0015-edge-cis-baseline-and-exceptions.md) | CIS baseline for the cloud edge sf-edge01 and its documented exceptions | Accepted | 2026-12-14 |
 | [0016](ADR-0016-windows-endpoint-telemetry.md) | Windows endpoint telemetry from WS01 (UF, in-box Sysmon, classic event format) | Accepted | 2026-12-15 |
+| [0017](ADR-0017-tamper-evident-access-log-archive.md) | Tamper-evident archive for client access logs (5651 demo) | Accepted | 2026-12-22 |
 
 ## Expected upcoming decisions (topics only, not yet written)
 

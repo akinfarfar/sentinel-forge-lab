@@ -2,12 +2,15 @@
 
 Configuration that protects log transport into SIEM01. Built in the
 [SIEM01 transport hardening runbook](../../docs/runbooks/SF-04-siem01-transport-hardening.md); decision in
-[ADR-0011](../../docs/adr/ADR-0011-authenticated-log-transport.md). All files are copies of the live files as of 2026-12-09.
+[ADR-0011](../../docs/adr/ADR-0011-authenticated-log-transport.md). Files are copies of the live files as of 2026-12-09; the 5651 archive files are from 2026-12-22.
 
 | File | On SIEM01 | Purpose |
 |---|---|---|
 | [rsyslog/10-sf-remote.conf](rsyslog/10-sf-remote.conf) | `/etc/rsyslog.d/10-sf-remote.conf` | Loads `imtcp`; template + ruleset `sf_remote` (one file per sender IP and program). The plaintext 5514 `input()` was removed on 2026-12-09 |
 | [rsyslog/11-sf-remote-tls.conf](rsyslog/11-sf-remote-tls.conf) | `/etc/rsyslog.d/11-sf-remote-tls.conf` | TLS listener 6514, **gtls** driver, `x509/name`, only peer `gw01-syslog` |
+| [rsyslog/09-sf-5651-archive.conf](rsyslog/09-sf-5651-archive.conf), [rsyslog/12-sf-5651-status.conf](rsyslog/12-sf-5651-status.conf) | `/etc/rsyslog.d/` | Daily CLIENTS access log and the signing status log (2026-12-22, [ADR-0017](../../docs/adr/ADR-0017-tamper-evident-access-log-archive.md)); `10-sf-remote.conf` now calls `sf_5651` first |
+| [sf5651/](sf5651/) | `/usr/local/sbin/`, `/etc/systemd/system/` | Seal, copy and verify scripts, service and timer |
+| [splunk/sf_inputs_5651/](splunk/sf_inputs_5651/) | `/opt/splunk/etc/apps/` | Monitors the status log |
 | [splunk/sf_receiver/local/inputs.conf](splunk/sf_receiver/local/inputs.conf) | `/opt/splunk/etc/apps/sf_receiver/local/` | `[splunktcp-ssl:9997]`, client certificate required, CN `web01-uf` |
 | [splunk/sf_receiver/local/server.conf](splunk/sf_receiver/local/server.conf) | same app | `sslRootCAPath` = Splunk bundle + lab CA |
 | [pki/server.ext](pki/server.ext), [pki/client.ext](pki/client.ext) | `~/sf-pki/` | OpenSSL extension files for lab server / client certificates |
@@ -38,6 +41,7 @@ KV store). Controls: ufw default deny (no 5432 rule) and `pg_hba.conf` `host all
 - Service private keys (only in the service directories below; the duplicates in `~/sf-pki` were shredded
   2026-12-11): `siem01-s2s.key`, `siem01-syslog.key`, `siem01-web.key`,
   and the combined `siem01-s2s.pem` (certificate + key).
+- `/etc/sf5651/bucket.url`: write-only bucket URL, mode 600 root.
 - `/etc/rsyslog.d/tls/` and `/opt/splunk/etc/auth/sf/` hold keys: mode 640 `root:syslog` and 600 `splunk`.
 - `/var/log/ufw.log` lines contain full MAC addresses; mask them (last octet only) in evidence.
 

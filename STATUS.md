@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-21 16:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
+_Last updated: 2026-12-23 10:00 (UTC). Current phase: **SF-03 SIEM — WAZUH01 manager with four agents; first Windows endpoint WS01 (UF + Sysmon) live with five Windows detections; SF-04 Phase A done, Phase B (public decoy) not started**._
 
 ## Phase overview
 
@@ -107,6 +107,10 @@ _Last updated: 2026-12-21 16:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | 2026-12-21 | SIEM01: retired key `SHA256:y2K8W305…` removed from `authorized_keys` (line had a CRLF ending, first `sed` matched nothing); old key now refused, new key works | Check-up finding B9 |
 | 2026-12-21 | New health rule SF-OPS-001 host log source silent (lookup of expected sources, thresholds from gap analysis); live test: WEB01 UF stopped → alert after 17 min | [detection/](detection/README.md); finding B2 |
 | 2026-12-21 | WEB01 patch window 16:27–16:43 UTC: snapshot `WEB01-pre-b3-patch`, TEMP DMZ egress on → 60 security updates (libc6, dbus, perl, gpg, krb5, python3.12 …) → off, reboot; GW01 log block → pass → block | Check-up finding B3 |
+| 2026-12-22 | CLIENTS as a guest-network stand-in: Dnsmasq DHCP (.100–.150, WS01 reserved .10) and a logged egress rule; Splunk joins MAC, internal IP and destination | [H3 runbook](docs/runbooks/H3-access-log-archive.md), step 1 |
+| 2026-12-22 | Daily access log archive on SIEM01: SHA-256 manifest chain, RFC 3161 timestamp, immutable files; tamper test in a separate folder; SF-5651-001 fired for a deleted newest day | H3 runbook, steps 2, 4, 5 |
+| 2026-12-22 | OCI bucket `sf-5651-archive` with a 2-year retention rule (not locked) and a write-only URL: overwrite 403, read 404, admin delete blocked | H3 runbook, steps 3 and 5 |
+| 2026-12-23 | First real day (2026-12-22, 311 lines) sealed and copied by the timer; restored and verified on the host from bucket files only | H3 runbook, step 6; [evidence/H3](evidence/H3/README.md) |
 
 ## DECIDED (ADRs)
 
@@ -127,6 +131,7 @@ _Last updated: 2026-12-21 16:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 | [ADR-0014](docs/adr/ADR-0014-wireguard-gw01-edge-tunnel.md) | WireGuard tunnel GW01 ↔ sf-edge01 for cloud-to-lab telemetry (ADR-0013 reserved for the IoT draft) | Accepted 2026-12-14 |
 | [ADR-0015](docs/adr/ADR-0015-edge-cis-baseline-and-exceptions.md) | CIS baseline for the cloud edge sf-edge01 and its documented exceptions | Accepted 2026-12-14 |
 | [ADR-0016](docs/adr/ADR-0016-windows-endpoint-telemetry.md) | Windows endpoint telemetry from WS01 (UF, in-box Sysmon, classic event format) | Accepted 2026-12-15 |
+| [ADR-0017](docs/adr/ADR-0017-tamper-evident-access-log-archive.md) | Tamper-evident archive for client access logs (5651 demo) | Accepted 2026-12-22 |
 
 ## PLANNED
 
@@ -152,6 +157,8 @@ _Last updated: 2026-12-21 16:50 (UTC). Current phase: **SF-03 SIEM — WAZUH01 m
 
 | Item | Blocked on |
 |---|---|
+| H3: renew the bucket URL `siem01-write` (expires 2027-12-12) | Calendar, 2027-12-01 |
+| H3: lock the 2-year retention rule (irreversible) | Decision |
 | VMware networks survive a host reboot (SF-02 step 6) | Next restart + command output |
 | Anti-spoofing test + per-segment egress split (rule 5 uses both subnets; anti-spoof rules not `quick`) | A VM on CLIENTS |
 | Re-confirm GW01 WAN IPv6 = None (runbook step 9 vs open item during DNS incident) | Screenshot *Interfaces → WAN* |

@@ -17,6 +17,7 @@ title (app *Search & Reporting*, owner admin, private).
 | [SF-WIN-004](splunk/SF-WIN-004-discovery-burst.spl) | Discovery command burst | `index=wineventlog` Sysmon EID 1 | T1033, T1082, T1016, T1087.001 | ≥ 3 distinct discovery tools (`whoami`, `systeminfo`, `ipconfig`, `net`, `nltest`, …) from one `ParentProcessGuid` in a 10-min window | Fired 2026-12-16 18:30:01 UTC (`whoami; hostname; ipconfig /all; systeminfo; net user` from PowerShell, tools = 5) |
 | [SF-WIN-005](splunk/SF-WIN-005-event-timestamps-ahead.spl) | Event timestamps ahead of indexer | `wineventlog`, `web`, `wazuh`, `network` | data quality (detection integrity) | `_time - _indextime > 300 s` per host and index (event stamped more than 5 min in the future) | 7-day baseline: only WS01 (2026-12-15 backfill + 2026-12-20 test). Fired 2026-12-20 15:10:01 UTC for a WS01 +2 h clock test at 15:05:13 (SF-WIN-001 fired 15:10:00 on the same test) |
 | [SF-OPS-001](splunk/SF-OPS-001-host-log-source-silent.spl) | Host log source silent | `os`, `network`, `wazuh` (`tstats`, per host and index) + [lookup](splunk/lookups/sf_expected_sources.csv) | T1562.001 (sensor loss) | last *indexed* event per expected host/index older than its own threshold (network 10, os 15, wazuh 20 min); a source missing for 24 h counts as silent; boot guard `splunkd_up_min >= 20` | Control 2026-12-21: fake host in the lookup → 1 row, real sources → 0. Live: WEB01 UF stopped 15:52:59 UTC → fired 16:10:01 (`triggered_alerts=1`); 16:15 run suppressed by throttle; 16:20 and 16:25 runs 0 rows after restart |
+| [SF-5651-001](splunk/SF-5651-001-access-log-archive-not-sealed.spl) | Access log archive not sealed | `index=os` `sf5651:status` | T1070 (indicator removal), health | no signing run today, signing failed, bad day in the archive, last sealed day missing on disk, or off-host copy behind; boot guard 20 min | Fired 2026-12-22 18:50:03 UTC for a deleted newest day in a test archive; real archive → 0 rows ([runbook](../docs/runbooks/H3-access-log-archive.md)) |
 
 Common alert settings: Scheduled, cron `*/5 * * * *`, time range `-6m@m` → `-1m@m` (one minute for indexing delay),
 trigger *Number of results > 0*, **For each result**, throttle 30 minutes by the rule's key fields (`src_ip` for the
@@ -41,6 +42,7 @@ before *Save*; check with `| rest /servicesNS/-/-/saved/searches | table title d
 | SF-WIN-005 (data quality) | `*/5 * * * *` | `-24h` → **`+7d`** | `-6m@m` → `-1m@m` | for each result | `host` 2 h, severity Medium |
 | SF-NET-002 | `*/5 * * * *` | `-24h` → `+1d` | `-6m@m` → `-1m@m` | for each result | `src_ip,dest_scope` 60 min |
 | SF-OPS-001 (health) | `*/5 * * * *` | (in `tstats`: `-24h` → `+1d`) | — | for each result | `host,index` 2 h |
+| SF-5651-001 (health) | `*/5 * * * *` | last 30 days | — | **Once** | 2 h, no field |
 
 How the Windows rules were tuned (2026-12-16, WS01): field names checked on real events first (classic format,
 no Windows add-on); thresholds from WS01's own data — largest gap while running 6 min (→ SF-WIN-002 at 15 min),
@@ -88,6 +90,7 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
   will fire it, which is intended. Every Wazuh syscollector run (hourly) used to wake `snapd`, which then tried
   `api.snapcraft.io` even with refreshes held; removing `snapd` was the fix, not an exception in the rule.
 - SF-OPS-001 thresholds come from a 24 h gap analysis on 2026-12-21, not a guess: while running, `wazuh01/wazuh` idles 9–10 min every 30 min, `gw01/network` and `web01/os` never go 5 min without an event; the nightly lab shutdown (~710 min on every source) is handled by the boot guard. It only knows the sources in the lookup — a new host must be added there (rows: `host,index,max_silence_min`). It looks at `_indextime`, so a host that sends old or future-stamped events still counts as alive; SF-WIN-005 covers the clock side. Found by the 2026-12-20 check-up (finding B2): WEB01 sent no OS/web logs for 47 min after an online snapshot consolidation, while its Wazuh agent stayed Active and no alert fired.
+- SF-5651-001 reads a status log written on SIEM01, the host it watches. Root there can forge or stop it; the bucket copy is the independent proof. The signing, bad-day and off-host-copy conditions have not been fired live, only the missing-last-day one.
 - Source IPs are lab addresses; in Phase B (public edge) the same logic needs allow-lists and higher thresholds.
 
 ## Drift between Git and the live alerts (2026-12-08)
@@ -96,6 +99,7 @@ exclusions). Test triggers were benign (test account, encoded `Get-Date`, built-
   English names. Logic is identical. PENDING: paste the Git version into the live alert.
 - Live SF-WEB-002 is titled only `SF-WEB-002`. PENDING: rename to `SF-WEB-002 XSS attempts per source`.
 - Live SF-OPS-001 = Git (created and checked with the `rest` search on 2026-12-21 15:51; `alert.track=1`, throttle `host,index` 2h, severity 4).
+- Live SF-5651-001 = Git without the metadata comment (saved 2026-12-22 19:09).
 - Live SF-NET-002 = Git (created and checked with the `rest` search on 2026-12-20 18:34).
 - Live SF-WIN-001 … SF-WIN-005 and SF-WAZUH-001 = Git (SF-WIN-001/003/004 `+1d` and SF-WIN-005 checked 2026-12-20 ~15:00 with the `rest` search above; first checked 2026-12-16 19:15).
   SF-WAZUH-001's inline `earliest=-60m` is gone (replaced by the boot-guard version).

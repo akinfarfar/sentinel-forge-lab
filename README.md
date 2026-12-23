@@ -15,6 +15,8 @@ the detections are tested by actually triggering them.
 
 ![Sentinel Forge architecture](docs/img/architecture.png)
 
+The diagrams are draw.io files; the sources are in [docs/diagrams/](docs/diagrams/).
+
 | Segment | Network | Hosts | Purpose |
 |---|---|---|---|
 | SERVERS | 192.168.70.0/24 | SIEM01 (Splunk Enterprise 10.6), WAZUH01 (Wazuh 4.14 manager only) | SIEM and host telemetry |
@@ -43,7 +45,7 @@ host firewall that admits each port only from its sender. Configs are in [infras
 
 ## Detections
 
-Eleven Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
+Twelve Splunk rules, each fired at least once on a real test in the lab. Schedules, thresholds and known limits
 are in [detection/README.md](detection/README.md).
 
 | ID | Detects | Data |
@@ -58,6 +60,7 @@ are in [detection/README.md](detection/README.md).
 | [SF-WIN-004](detection/splunk/SF-WIN-004-discovery-burst.spl) | Three or more discovery tools from one parent process | Sysmon 1 |
 | [SF-WIN-005](detection/splunk/SF-WIN-005-event-timestamps-ahead.spl) | Events stamped more than 5 minutes ahead of index time | 4 indexes |
 | [SF-OPS-001](detection/splunk/SF-OPS-001-host-log-source-silent.spl) | A Linux host or the firewall stopped sending, each source against its own threshold | `tstats` + [lookup](detection/splunk/lookups/sf_expected_sources.csv) |
+| [SF-5651-001](detection/splunk/SF-5651-001-access-log-archive-not-sealed.spl) | A day of the access log archive is missing, changed, unsigned or not copied | Signing status log |
 
 The Windows rules select by index time, not event time. I changed that after proving that a 4732 sent late by a
 stopped forwarder was never alerted on. SF-WIN-005 exists because of the second case below.
@@ -85,6 +88,35 @@ not, and what I changed afterwards. Both embed the Splunk screenshots they rely 
   <tr>
     <td><img src="docs/img/splunk-triggered-alerts.png" alt="Splunk triggered alerts"><br><sub>Web and network rules firing during the DMZ test</sub></td>
     <td><img src="docs/img/gw01-lab-seg-rules.png" alt="GW01 lab segment firewall rules"><br><sub>GW01 lab segment policy (<a href="docs/adr/ADR-0006-lab-segment-firewall-policy.md">ADR-0006</a>)</sub></td>
+  </tr>
+</table>
+
+## Access log archive
+
+Turkish regulation makes anyone who offers shared internet access keep access logs for two years. I built that archive
+for the client segment, which plays a guest network, and then tried to break it.
+
+![From a client connection to the off-host copy](docs/img/access-log-archive.png)
+
+| Attempt | Result | Stopped or caught by |
+|---|---|---|
+| Edit a sealed day | Refused | immutable flag |
+| Remove the flag as root, then edit | Day marked as changed | hash and timestamp check |
+| Delete the newest day with its manifest and timestamp | Check passes, alert fires | [SF-5651-001](detection/splunk/SF-5651-001-access-log-archive-not-sealed.spl) |
+| Overwrite the off-host copy with the server's credential | HTTP 403 | bucket retention rule |
+| Read the off-host copy with the same credential | HTTP 404 | write-only URL |
+| Delete the copy as bucket admin | Blocked | bucket retention rule |
+
+The third attempt is why the alert exists: a hash chain cannot show that its last link is gone. The first real day, 311 lines
+from 2026-12-22, was restored on another machine from the bucket alone and verified. The retention rule is not locked, so
+a cloud admin could still remove it, and FreeTSA would have to be replaced by a locally authorised provider for a client.
+Decision and limits are in [ADR-0017](docs/adr/ADR-0017-tamper-evident-access-log-archive.md), the build is in the
+[runbook](docs/runbooks/H3-access-log-archive.md).
+
+<table>
+  <tr>
+    <td><img src="evidence/H3/screenshots/1222-1806-04-mac-beside-connection.png" alt="Splunk search with MAC, internal IP, destination IP and port"><br><sub>DHCP leases joined to firewall records: a MAC beside each connection</sub></td>
+    <td><img src="evidence/H3/screenshots/1222-1907-08-admin-delete-blocked.png" alt="OCI console refuses to delete an archived object"><br><sub>Deleting an archived file as bucket admin</sub></td>
   </tr>
 </table>
 
@@ -119,8 +151,9 @@ The full log is in [STATUS.md](STATUS.md); per-phase evidence tables and sanitiz
 ## Repository map
 
 ```text
-docs/adr/          15 architecture decision records, each with alternatives and a revisit trigger
+docs/adr/          16 architecture decision records, each with alternatives and a revisit trigger
 docs/runbooks/     build procedures: goal, command, expected output, verification, rollback
+docs/diagrams/     draw.io sources of the diagrams
 docs/cases/        investigation reports SF-IR-001 and SF-IR-002 with screenshots
 detection/         Splunk SPL rules and their tuning notes
 infrastructure/    sanitized live configs (SIEM01, WEB01, WAZUH01, WS01, GW01, sf-edge01)
