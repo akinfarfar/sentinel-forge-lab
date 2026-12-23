@@ -129,7 +129,10 @@ default credentials, a retired SSH key was still authorized on SIEM01 (its line 
 removed nothing), and WEB01 had not been patched since it was built because the DMZ has no internet egress. Nothing
 alerted when WEB01 stopped sending logs for 47 minutes, which is why SF-OPS-001 exists: thresholds per source come from
 a 24 hour gap analysis, and the live test fired 17 minutes after I stopped the forwarder. Five findings, all three
-high ones included, are fixed and logged in [STATUS.md](STATUS.md); the rest are listed there as pending.
+high ones included, are fixed and logged in [STATUS.md](STATUS.md); the rest are listed there as pending. The
+screenshots are in [evidence/H2](evidence/H2/README.md).
+
+![How SF-OPS-001 notices a server that stops sending logs, and its live test](docs/img/sf-ops-001.png)
 
 ## Other findings
 

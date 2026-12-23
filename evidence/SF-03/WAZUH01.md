@@ -1,7 +1,7 @@
 # Evidence SF-03: WAZUH01 (Wazuh manager → Splunk)
 
 Runbook: [SF-03 WAZUH01](../../docs/runbooks/SF-03-wazuh01-manager.md) (steps `W1`–`W12`). Decision: [ADR-0012](../../docs/adr/ADR-0012-wazuh-manager-only-to-splunk.md).
-Times are UTC. Screenshots taken during the build are in [screenshots/](screenshots/) once added (sanitized).
+Times are UTC. Sanitized screenshots, by item number: [SCREENSHOTS.md](SCREENSHOTS.md).
 
 | # | File | Shows | Step | When | State |
 |---|---|---|---|---|---|

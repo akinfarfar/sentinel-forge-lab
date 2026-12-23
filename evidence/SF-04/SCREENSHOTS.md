@@ -120,10 +120,14 @@ Masks are black boxes; nothing else was edited. The **Item** column points to th
 | 12-20 17:28 | 54 | [dmz-blocked-6h](screenshots/1220-1728-54-dmz-blocked-6h.png) |
 | 12-20 17:45 | 54 | [canonical-hourly](screenshots/1220-1745-54-canonical-hourly.png) |
 | 12-20 17:46 | 54 | [canonical-hourly-2](screenshots/1220-1746-54-canonical-hourly-2.png) |
+| 12-20 17:57 | 55 | [snapshot-pre-snapd-purge](screenshots/1220-1757-55-snapshot-pre-snapd-purge.png) |
+| 12-20 17:59 | 54 | [canonical-last-30m](screenshots/1220-1759-54-canonical-last-30m.png) |
 | 12-20 18:31 | 56 | [quiet-after-purge](screenshots/1220-1831-56-quiet-after-purge.png) |
 | 12-20 18:31 | 57 | [filterlog-control](screenshots/1220-1831-57-filterlog-control.png) |
 | 12-20 18:31 | 57 | [dmz-baseline-7d](screenshots/1220-1831-57-dmz-baseline-7d.png) |
 | 12-20 18:33 | 58 | [sf-net-002-precheck](screenshots/1220-1833-58-sf-net-002-precheck.png) |
 | 12-20 18:34 | 58 | [sf-net-002-save](screenshots/1220-1834-58-sf-net-002-save.png) |
 | 12-20 18:34 | 58 | [sf-net-002-rest](screenshots/1220-1834-58-sf-net-002-rest.png) |
+| 12-20 18:35 | 58 | [sf-net-002-time-range](screenshots/1220-1835-58-sf-net-002-time-range.png) |
+| 12-20 18:35 | 58 | [sf-net-002-saved](screenshots/1220-1835-58-sf-net-002-saved.png) |
 | 12-20 18:47 | 59 | [sf-net-002-fired](screenshots/1220-1847-59-sf-net-002-fired.png) |

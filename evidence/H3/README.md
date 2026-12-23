@@ -1,7 +1,7 @@
 # Evidence: H3 access log archive (5651 demo)
 
 Command output and screenshots reviewed 2026-12-22 and 2026-12-23 (UTC). Runbook: [H3](../../docs/runbooks/H3-access-log-archive.md).
-Six screenshots are saved here, indexed in [SCREENSHOTS.md](SCREENSHOTS.md); for the other items the reviewed session output is the source.
+19 screenshots are saved here, indexed in [SCREENSHOTS.md](SCREENSHOTS.md); for the other items the reviewed session output is the source.
 
 | # | What it proves | Step | Time | Status |
 |---|---|---|---|---|
